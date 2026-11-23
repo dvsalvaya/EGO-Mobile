@@ -68,6 +68,8 @@ class WorkoutScreenTest {
         change(rowId, SetChange.Check(true))
         change(rowId, SetChange.Repetitions(8))
         assertTrue(repo.getActiveSessionSync()!!.exercises.last().sets.last().completed)
+        change(rowId, SetChange.Check(true))
+        assertTrue(repo.getActiveSessionSync()!!.exercises.last().sets.last().completed)
         change(rowId, SetChange.Repetitions(0))
         assertTrue(repo.changeSet(rowId, SetChange.Check(true)).isFailure)
         change(rowId, SetChange.Weight(null))
@@ -75,6 +77,8 @@ class WorkoutScreenTest {
         change(rowId, SetChange.Check(true))
         change(rowId, SetChange.Check(false))
         assertTrue(repo.changeSet(rowId, SetChange.Weight(-1.0)).isFailure)
+        assertTrue(repo.changeSet(rowId, SetChange.Weight(Double.NaN)).isFailure)
+        assertTrue(repo.changeSet(rowId, SetChange.Weight(Double.POSITIVE_INFINITY)).isFailure)
         val original = press.sets.first().id
         change(original, SetChange.Check(true))
         change(press.sets.last().id, SetChange.Weight(42.5))
@@ -90,7 +94,9 @@ class WorkoutScreenTest {
         assertEquals(listOf(original, press.sets.last().id, fourth.id),
             repo.getActiveSessionSync()!!.exercises.first().sets.map { it.id })
         repo.completeSession(session.id).getOrThrow()
+        val endedAt = repo.getCompletedSessions().first().single().endedAt
         repo.completeSession(session.id).getOrThrow()
+        assertEquals(endedAt, repo.getCompletedSessions().first().single().endedAt)
         assertTrue(repo.changeSet(original, SetChange.Check(false)).isFailure)
         val done = repo.getCompletedSessions().first().single().exercises.single()
         assertEquals("Supino", done.name)
@@ -121,6 +127,44 @@ class WorkoutScreenTest {
         assertEquals(free, models.applyTemplate(modelId, 3000).getOrThrow())
     }
 
+    @Test fun addExerciseRollsBackWhenSetInsertFails() = runBlocking {
+        val repo = WorkoutRepositoryImpl(database.workoutDao())
+        val session = repo.startSession("Rollback séries", 1000).getOrThrow()
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_set_insert BEFORE INSERT ON workout_sets " +
+                "BEGIN SELECT RAISE(ABORT, 'forced set failure'); END",
+        )
+
+        val result = repo.addExercise(com.ego.mobile.domain.model.WorkoutExercise(
+            sessionId = session.id, name = "Supino", setsCount = 3, reps = "10", weightKg = 40.0,
+        ))
+
+        assertTrue(result.isFailure)
+        assertTrue(repo.getActiveSessionSync()!!.exercises.isEmpty())
+    }
+
+    @Test fun editingExerciseMetadataDoesNotRewriteRecordedSets() = runBlocking {
+        val repo = WorkoutRepositoryImpl(database.workoutDao())
+        val session = repo.startSession("Metadados", 1000).getOrThrow()
+        val exerciseId = repo.addExercise(com.ego.mobile.domain.model.WorkoutExercise(
+            sessionId = session.id, name = "Supino", setsCount = 2, reps = "10", weightKg = 40.0,
+        )).getOrThrow()
+        val original = repo.getActiveSessionSync()!!.exercises.single().sets
+        repo.changeSet(original.first().id, SetChange.Repetitions(8)).getOrThrow()
+        repo.changeSet(original.first().id, SetChange.Check(true)).getOrThrow()
+        val before = repo.getActiveSessionSync()!!.exercises.single().sets
+
+        repo.updateExercise(repo.getActiveSessionSync()!!.exercises.single().copy(
+            name = "Supino inclinado", notes = "Pegada neutra", setsCount = 1, reps = "15", weightKg = 90.0,
+        )).getOrThrow()
+
+        val after = repo.getActiveSessionSync()!!.exercises.single()
+        assertEquals(exerciseId, after.id)
+        assertEquals("Supino inclinado", after.name)
+        assertEquals("Pegada neutra", after.notes)
+        assertEquals(before, after.sets)
+    }
+
     @Test fun editCheckRemoveAndFinishThroughWorkoutScreen() {
         val repo = WorkoutRepositoryImpl(database.workoutDao())
         runBlocking {
@@ -139,6 +183,8 @@ class WorkoutScreenTest {
         tap("Finalizar treino")
         tap("Continuar")
         composeRule.onNodeWithContentDescription(first + "carga em kg").performTextReplacement("")
+        composeRule.onNodeWithContentDescription(first + "repetições").performTextReplacement("12.5")
+        assertEquals(null, vm.uiState.value.activeSession?.exercises?.single()?.sets?.first()?.reps)
         composeRule.onNodeWithContentDescription(first + "repetições").performTextReplacement("12")
         composeRule.onNodeWithContentDescription(first + "concluída").performClick()
         waitFor(1)
@@ -168,6 +214,52 @@ class WorkoutScreenTest {
         val result = vm.uiState.value.completedSessions.single().exercises.single().sets.single()
         assertEquals(12.5, result.weightKg!!, 0.0)
         assertEquals(8, result.reps)
+    }
+
+    @Test fun zeroOfZeroCanContinueOrDiscardWithoutHistory() {
+        val repo = WorkoutRepositoryImpl(database.workoutDao())
+        val vm = WorkoutViewModel(repo)
+        composeRule.activity.runOnUiThread { composeRule.activity.setContent { MaterialTheme { WorkoutScreen(vm) } } }
+
+        runBlocking { repo.startSession("Livre sem linhas", System.currentTimeMillis()).getOrThrow() }
+        composeRule.waitUntil(5_000) { vm.uiState.value.activeSession?.title == "Livre sem linhas" }
+        composeRule.onNodeWithText("Finalizar treino").performClick()
+        composeRule.onNodeWithText("0 de 0 séries concluídas.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Continuar").performClick()
+        assertEquals("Livre sem linhas", vm.uiState.value.activeSession?.title)
+
+        composeRule.onNodeWithText("Finalizar treino").performClick()
+        composeRule.onNodeWithText("Descartar treino").performClick()
+        composeRule.onNodeWithText("Descartar").performClick()
+        composeRule.waitUntil(5_000) { vm.uiState.value.activeSession == null }
+        assertTrue(vm.uiState.value.completedSessions.isEmpty())
+        composeRule.onNodeWithText("Iniciar Novo Treino").assertIsDisplayed()
+
+    }
+
+    @Test fun zeroOfThreeCanContinueOrDiscardWithoutHistory() {
+        val repo = WorkoutRepositoryImpl(database.workoutDao())
+        val vm = WorkoutViewModel(repo)
+        composeRule.activity.runOnUiThread { composeRule.activity.setContent { MaterialTheme { WorkoutScreen(vm) } } }
+        runBlocking {
+            val session = repo.startSession("Livre três séries", System.currentTimeMillis()).getOrThrow()
+            repo.addExercise(com.ego.mobile.domain.model.WorkoutExercise(
+                sessionId = session.id, name = "Supino", setsCount = 3, reps = null,
+            )).getOrThrow()
+        }
+        composeRule.waitUntil(5_000) {
+            vm.uiState.value.activeSession?.let { it.title == "Livre três séries" && it.exercises.singleOrNull()?.sets?.size == 3 } == true
+        }
+        composeRule.onNodeWithText("Finalizar treino").performClick()
+        composeRule.onNodeWithText("0 de 3 séries concluídas.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Continuar").performClick()
+        assertEquals(3, vm.uiState.value.activeSession?.exercises?.single()?.sets?.size)
+
+        composeRule.onNodeWithText("Finalizar treino").performClick()
+        composeRule.onNodeWithText("Descartar treino").performClick()
+        composeRule.onNodeWithText("Descartar").performClick()
+        composeRule.waitUntil(5_000) { vm.uiState.value.activeSession == null }
+        assertTrue(vm.uiState.value.completedSessions.isEmpty())
     }
 
     @Test fun templateAndLoadEvolutionAreShownAlongsideHistory() {
