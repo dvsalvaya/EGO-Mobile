@@ -1,39 +1,41 @@
 package com.ego.mobile.feature.home
 
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import android.content.Context
 import com.ego.mobile.data.local.EgoDatabase
 import com.ego.mobile.data.repository.HabitRepositoryImpl
 import com.ego.mobile.data.repository.HaircareRepositoryImpl
 import com.ego.mobile.data.repository.TaskRepositoryImpl
 import com.ego.mobile.data.repository.WorkoutRepositoryImpl
-import com.ego.mobile.domain.usecase.GetHomeSummaryUseCase
+import com.ego.mobile.domain.model.Task
+import com.ego.mobile.domain.model.habitZone
 import com.ego.mobile.domain.usecase.GetHabitDayGridUseCase
-import kotlinx.coroutines.runBlocking
+import com.ego.mobile.domain.usecase.GetHomeSummaryUseCase
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import java.time.LocalDate
 
 class HomeScreenTest {
     @get:Rule
@@ -44,6 +46,7 @@ class HomeScreenTest {
     private lateinit var habitRepository: HabitRepositoryImpl
     private lateinit var taskRepository: TaskRepositoryImpl
     private lateinit var workoutRepository: WorkoutRepositoryImpl
+    private val today = LocalDate.of(2026, 11, 13)
     private var continuedRoutine = false
 
     @Before
@@ -55,19 +58,22 @@ class HomeScreenTest {
         habitRepository = HabitRepositoryImpl(database.habitDao(), habitOccurrenceDao = database.habitOccurrenceDao())
         taskRepository = TaskRepositoryImpl(database.taskDao())
         workoutRepository = WorkoutRepositoryImpl(database.workoutDao())
+        val haircareRepository = HaircareRepositoryImpl(database.haircareDao())
         viewModel = HomeViewModel(
             getHomeSummaryUseCase = GetHomeSummaryUseCase(
                 habitRepository,
                 taskRepository,
                 workoutRepository,
-                HaircareRepositoryImpl(database.haircareDao()),
-                today = { LocalDate.of(2026, 11, 13) },
+                haircareRepository,
+                today = { today },
             ),
             habitRepository = habitRepository,
             taskRepository = taskRepository,
-            getHabitDayGridUseCase = GetHabitDayGridUseCase(habitRepository, today = { LocalDate.of(2026, 11, 13) }),
+            workoutRepository = workoutRepository,
+            haircareRepository = haircareRepository,
+            getHabitDayGridUseCase = GetHabitDayGridUseCase(habitRepository, today = { today }),
             clock = { 1_000L },
-            today = { LocalDate.of(2026, 11, 13) },
+            today = { today },
         )
     }
 
@@ -87,47 +93,72 @@ class HomeScreenTest {
         composeRule.waitUntil(5_000) {
             viewModel.uiState.value is HomeUiState.Content
         }
+        composeRule.onNodeWithContentDescription("Ver histórico").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Criar").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Consistência dos hábitos"))
-        composeRule.onNodeWithText("Consistência dos hábitos").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Ver tudo").assertCountEquals(2)
-        composeRule.onAllNodesWithText("Tudo em dia").assertCountEquals(2)
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Sua semana"))
+        composeRule.onNodeWithText("Sua semana").assertIsDisplayed()
+        composeRule.onNodeWithText("Ver histórico").assertIsDisplayed()
     }
 
     @Test
-    fun emptyTodayCardsStayCompactAndWeekGridRemainsScrollable() {
-        composeRule.setContent { MaterialTheme { HomeScreen(viewModel = viewModel) } }
-        composeRule.waitUntil(5_000) { viewModel.uiState.value is HomeUiState.Content }
-
-        val maxCardHeightDp = if (composeRule.density.fontScale >= 1.25f) 310.dp else 240.dp
-        val maxCardHeightPx = with(composeRule.density) { maxCardHeightDp.toPx() }
-        listOf("home_today_habits_card", "home_today_tasks_card").forEach { tag ->
-            val cardHeight = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.height
-            assertTrue("$tag should stay below $maxCardHeightDp, was ${cardHeight / composeRule.density.density}dp", cardHeight <= maxCardHeightPx)
+    fun emptySummaryLinksToHabitAndTaskLists() {
+        var habitsOpened = false
+        var tasksOpened = false
+        composeRule.setContent {
+            MaterialTheme {
+                HomeScreen(
+                    viewModel = viewModel,
+                    onOpenHabits = { habitsOpened = true },
+                    onOpenTasks = { tasksOpened = true },
+                )
+            }
         }
-        composeRule.onAllNodesWithText("Tudo em dia").assertCountEquals(2)
-        composeRule.onNodeWithText("Quando houver hábitos previstos para hoje, eles aparecerão aqui.").performScrollTo()
-        composeRule.onNodeWithText("Quando houver hábitos previstos para hoje, eles aparecerão aqui.").assertIsDisplayed()
-        composeRule.onNodeWithText("Tarefas sem prazo e futuras ficam disponíveis na aba Tarefas.").performScrollTo()
-        composeRule.onNodeWithText("Tarefas sem prazo e futuras ficam disponíveis na aba Tarefas.").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Consistência dos hábitos"))
-        composeRule.onAllNodes(hasContentDescription("hábitos concluídos", substring = true), useUnmergedTree = true)
-            .assertCountEquals(7)
+        composeRule.waitUntil(5_000) { viewModel.uiState.value is HomeUiState.Content }
+        composeRule.onNodeWithText("Tudo em dia").assertIsDisplayed()
+        composeRule.onNodeWithText("Nenhuma atividade para hoje.").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Ver hábitos"))
+        composeRule.onNodeWithText("Ver hábitos").performClick()
+        composeRule.onNodeWithText("Ver tarefas").performClick()
+        composeRule.runOnIdle { assertTrue(habitsOpened && tasksOpened) }
     }
 
     @Test
     fun habitGridExposesSevenDatedAccessibleDaysAndCreateHasLargeTouchTarget() {
         composeRule.setContent { MaterialTheme { HomeScreen(viewModel = viewModel) } }
         composeRule.waitUntil(5_000) { viewModel.uiState.value is HomeUiState.Content }
-        composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Consistência dos hábitos"))
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Sua semana"))
 
         composeRule.onAllNodes(hasContentDescription("hábitos concluídos", substring = true), useUnmergedTree = true)
-            .assertCountEquals(7)
+            .assertCountEquals(5)
+        composeRule.onAllNodes(hasContentDescription("dia futuro", substring = true), useUnmergedTree = true)
+            .assertCountEquals(2)
         val createButton = composeRule.onNodeWithContentDescription("Criar")
         val minimumPx = with(composeRule.density) { 48.dp.toPx() }
         val bounds = createButton.fetchSemanticsNode().boundsInRoot
         assertTrue("Create target height should be at least 48dp", bounds.height >= minimumPx)
         assertTrue("Create target width should be at least 48dp", bounds.width >= minimumPx)
+    }
+
+    @Test
+    fun dailyProgressIncludesAllDueTasksAndOnlyTodaysCompletions() {
+        val noon = today.atTime(12, 0).atZone(habitZone).toInstant().toEpochMilli()
+        runBlocking {
+            repeat(5) { index ->
+                val id = taskRepository.createTask(Task(title = "Entrega $index", dueAt = noon, createdAt = noon, updatedAt = noon))
+                if (index == 0) taskRepository.completeTask(id, noon).getOrThrow()
+            }
+            val yesterday = today.minusDays(1).atStartOfDay(habitZone).toInstant().toEpochMilli()
+            val old = taskRepository.createTask(Task(title = "Entrega anterior", createdAt = yesterday, updatedAt = yesterday))
+            taskRepository.completeTask(old, yesterday).getOrThrow()
+        }
+        composeRule.setContent { MaterialTheme { HomeScreen(viewModel = viewModel) } }
+        composeRule.waitUntil(5_000) {
+            val state = viewModel.uiState.value as? HomeUiState.Content
+            state?.summary?.priorityTasksTotal == 4 && state.completions.size == 1
+        }
+        composeRule.onNodeWithText("1 de 5 feitos hoje").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Entrega 0"))
+        composeRule.onNodeWithText("Entrega 0").assertIsDisplayed()
     }
 
     @Test
@@ -173,6 +204,8 @@ class HomeScreenTest {
 
         val habitId = (viewModel.uiState.value as HomeUiState.Content).summary.todayHabits
             .first { it.title == "Meditar" }.habitId
+        composeRule.onNodeWithText("0 de 1 feitos hoje").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasTestTag("home_habit_complete_$habitId"))
         composeRule.onNodeWithTag("home_habit_complete_$habitId").performClick()
         composeRule.waitUntil(5_000) {
             (viewModel.uiState.value as? HomeUiState.Content)
@@ -245,6 +278,7 @@ class HomeScreenTest {
         composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Atrasada"))
         composeRule.onNodeWithText("Atrasada").assertIsDisplayed()
         composeRule.onNodeWithText("Enviar proposta").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Continuar treino"))
         composeRule.onNodeWithText("Continuar treino").assertIsDisplayed()
         composeRule.onNodeWithText("Continuar treino").performClick()
         composeRule.runOnIdle { assertTrue(continuedRoutine) }

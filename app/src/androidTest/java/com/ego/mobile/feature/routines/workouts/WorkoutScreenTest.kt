@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
@@ -233,7 +234,8 @@ class WorkoutScreenTest {
         composeRule.onNodeWithText("Descartar").performClick()
         composeRule.waitUntil(5_000) { vm.uiState.value.activeSession == null }
         assertTrue(vm.uiState.value.completedSessions.isEmpty())
-        composeRule.onNodeWithText("Iniciar Novo Treino").assertIsDisplayed()
+        composeRule.onNode(hasText("Iniciar treino") and hasClickAction()).performClick()
+        composeRule.onNodeWithText("Novo Treino").assertIsDisplayed()
 
     }
 
@@ -292,7 +294,7 @@ class WorkoutScreenTest {
             composeRule.activity.setContent { MaterialTheme { WorkoutScreen(viewModel) } }
         }
         composeRule.waitUntil(5_000) { !viewModel.uiState.value.isLoading }
-        listOf("Modelos de treino", "Força A", "Estatísticas", "1 treino concluído", "Evolução de carga", "Histórico de Treinos").forEach {
+        listOf("Modelos de treino", "Força A", "Estatísticas", "1 treino concluído", "Evolução de carga", "Histórico").forEach {
             composeRule.onNodeWithTag("workout_overview").performScrollToNode(hasText(it))
             composeRule.onNodeWithText(it).assertIsDisplayed()
         }

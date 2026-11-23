@@ -1,6 +1,6 @@
 package com.ego.mobile.feature.common
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,17 +12,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.ego.mobile.R
 
 @Composable
 fun EmptyState(
@@ -37,25 +38,35 @@ fun EmptyState(
 ) {
     val content: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (iconContentDescription != null || icon != null) {
                 Box(
-                    modifier = Modifier.size(40.dp).semantics {
-                        iconContentDescription?.let { contentDescription = it }
-                    },
+                    modifier = Modifier.size(48.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+                        .semantics { iconContentDescription?.let { contentDescription = it } },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (icon != null) icon() else EmptyStateGlyph()
+                    if (icon != null) icon() else Icon(
+                        painterResource(R.drawable.ic_empty),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
             Text(
                 message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
             if (!actionLabel.isNullOrBlank() && onActionClick != null) {
                 Button(
@@ -73,21 +84,5 @@ fun EmptyState(
         ) { content() }
     } else {
         Box(modifier = modifier, contentAlignment = Alignment.Center) { content() }
-    }
-}
-
-@Composable
-private fun EmptyStateGlyph() {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))) {
-        drawCircle(color = color, radius = size.minDimension * .38f, style = Stroke(width = 2.dp.toPx()))
-        drawLine(
-            color = color,
-            start = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .3f),
-            end = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .55f),
-            strokeWidth = 2.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-        drawCircle(color = color, radius = 1.dp.toPx(), center = androidx.compose.ui.geometry.Offset(size.width * .5f, size.height * .72f))
     }
 }

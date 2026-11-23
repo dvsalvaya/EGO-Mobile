@@ -17,24 +17,18 @@ data class TasksUiState(
 
     val taskGroups: List<TaskGroup>
         get() {
-            val zone = PRODUCT_ZONE
-            val today = Instant.ofEpochMilli(currentTimeMillis).atZone(zone).toLocalDate()
-            val dated = openTasks.filter { it.dueAt != null }
-            val overdue = dated.filter { it.isOverdue(currentTimeMillis) }
-                .sortedWith(compareBy<Task>({ it.dueAt }, { -it.createdAt }))
-            val dueToday = dated.filter {
-                !it.isOverdue(currentTimeMillis) &&
-                    Instant.ofEpochMilli(it.dueAt!!).atZone(zone).toLocalDate() == today
-            }.sortedWith(compareBy<Task>({ it.dueAt }, { -it.createdAt }))
-            val upcoming = dated.filter {
-                Instant.ofEpochMilli(it.dueAt!!).atZone(zone).toLocalDate().isAfter(today)
-            }.sortedWith(compareBy<Task>({ it.dueAt }, { -it.createdAt }))
-            val noDeadline = openTasks.filter { it.dueAt == null }.sortedByDescending { it.createdAt }
-            return listOf(
-                TaskGroup(TaskGroupType.OVERDUE, overdue),
-                TaskGroup(TaskGroupType.TODAY, dueToday),
-                TaskGroup(TaskGroupType.UPCOMING, upcoming + noDeadline),
-            )
+            val today = Instant.ofEpochMilli(currentTimeMillis).atZone(PRODUCT_ZONE).toLocalDate()
+            val groups = openTasks.groupBy { task ->
+                val due = task.dueAt?.let { Instant.ofEpochMilli(it).atZone(PRODUCT_ZONE).toLocalDate() }
+                when {
+                    due == null -> TaskGroupType.NO_DEADLINE
+                    due < today -> TaskGroupType.OVERDUE
+                    due == today -> TaskGroupType.TODAY
+                    else -> TaskGroupType.UPCOMING
+                }
+            }
+            val order = compareBy<Task> { it.dueAt }.thenByDescending { it.createdAt }
+            return TaskGroupType.values().map { TaskGroup(it, groups[it].orEmpty().sortedWith(order)) }
         }
 }
 
@@ -44,9 +38,10 @@ enum class TaskGroupType(val title: String) {
     OVERDUE("Atrasadas"),
     TODAY("Hoje"),
     UPCOMING("Próximas"),
+    NO_DEADLINE("Sem prazo"),
 }
 
-private val PRODUCT_ZONE = ZoneId.of("America/Sao_Paulo")
+internal val PRODUCT_ZONE = ZoneId.of("America/Sao_Paulo")
 
 sealed interface TasksEvent {
     data class TaskDeleted(val title: String) : TasksEvent

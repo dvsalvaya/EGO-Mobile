@@ -50,7 +50,6 @@ class HaircareViewModel(
 
     private val eventChannel = Channel<HaircareEvent>(Channel.BUFFERED)
     val events: Flow<HaircareEvent> = eventChannel.receiveAsFlow()
-    private val selectedMonth = MutableStateFlow(YearMonth.from(today()))
     private val selectedDate = MutableStateFlow(today())
 
     init {
@@ -62,14 +61,11 @@ class HaircareViewModel(
                     combine(
                         repository.observeOccurrencesForRoutine(routine.id),
                         repository.observeCompletedOccurrences(),
-                        selectedMonth,
                         selectedDate,
-                    ) { occurrences, completed, month, date ->
+                    ) { occurrences, completed, date ->
                         val allOccurrences = (occurrences + completed)
                             .filter { it.routineId == routine.id }
                             .distinctBy { it.id }
-                        val visibleMonthOccurrences = allOccurrences
-                            .filter { runCatching { LocalDate.parse(it.scheduledDate) }.getOrNull()?.let { day -> YearMonth.from(day) == month } == true }
                             .sortedWith(compareBy<HaircareOccurrence>({ it.scheduledDate }, { it.orderIndex }))
                         val scheduled = occurrences
                             .filter {
@@ -82,9 +78,10 @@ class HaircareViewModel(
                             currentStep = scheduled.firstOrNull(),
                             upcomingSteps = scheduled.drop(1),
                             history = completed.filter { it.routineId == routine.id },
-                            selectedMonth = month,
+                            selectedMonth = YearMonth.from(date),
                             selectedDate = date,
-                            calendarOccurrences = visibleMonthOccurrences,
+                            occurrences = allOccurrences,
+                            today = today(),
                         )
                     }
                 }
@@ -148,21 +145,14 @@ class HaircareViewModel(
 
     fun selectDate(date: LocalDate) {
         selectedDate.value = date
-        selectedMonth.value = YearMonth.from(date)
     }
 
     fun showPreviousMonth() {
-        selectedMonth.value = selectedMonth.value.minusMonths(1)
-        selectedDate.value = selectedMonth.value.atDay(
-            minOf(selectedDate.value.dayOfMonth, selectedMonth.value.lengthOfMonth()),
-        )
+        selectDate(selectedDate.value.minusMonths(1))
     }
 
     fun showNextMonth() {
-        selectedMonth.value = selectedMonth.value.plusMonths(1)
-        selectedDate.value = selectedMonth.value.atDay(
-            minOf(selectedDate.value.dayOfMonth, selectedMonth.value.lengthOfMonth()),
-        )
+        selectDate(selectedDate.value.plusMonths(1))
     }
 
     private fun createRoutine(

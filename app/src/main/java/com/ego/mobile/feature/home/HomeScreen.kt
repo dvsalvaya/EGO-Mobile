@@ -4,21 +4,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,25 +36,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.ego.mobile.R
 import com.ego.mobile.domain.model.ActivityType
-import com.ego.mobile.domain.model.HabitDayGrid
 import com.ego.mobile.domain.model.HomeSummary
 import com.ego.mobile.domain.model.Task
+import com.ego.mobile.domain.model.habitZone
 import com.ego.mobile.feature.habits.HabitFormDialog
-import com.ego.mobile.feature.home.components.ActiveRoutineBanner
+import com.ego.mobile.feature.home.components.DailyProgressCard
 import com.ego.mobile.feature.home.components.HabitWeekGrid
-import com.ego.mobile.feature.home.components.PriorityTasksCard
+import com.ego.mobile.feature.home.components.PriorityTaskRow
 import com.ego.mobile.feature.home.components.QuickActionHeader
-import com.ego.mobile.feature.home.components.TodayHabitsSummaryCard
+import com.ego.mobile.feature.home.components.TodayActivityRow
+import com.ego.mobile.feature.home.components.TodayHabitRow
 import com.ego.mobile.feature.tasks.components.TaskFormDialog
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 @Composable
 fun HomeScreen(
@@ -105,13 +109,14 @@ fun HomeScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         floatingActionButton = {
             Box {
                 FloatingActionButton(
                     onClick = { showCreateMenu = true },
-                    modifier = Modifier.semantics { contentDescription = "Criar" },
-                ) { Text("+") }
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) { Icon(painterResource(R.drawable.ic_add), contentDescription = "Criar") }
                 DropdownMenu(expanded = showCreateMenu, onDismissRequest = { showCreateMenu = false }) {
                     DropdownMenuItem(text = { Text("Novo hábito") }, onClick = { showCreateMenu = false; showHabitForm = true })
                     DropdownMenuItem(text = { Text("Nova tarefa") }, onClick = { showCreateMenu = false; showTaskForm = true })
@@ -133,48 +138,77 @@ fun HomeScreen(
             is HomeUiState.Content -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().padding(contentPadding).testTag("home_list"),
-                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val summary = state.summary
+                val nextRoutine = state.dueHaircare ?: summary.activeWorkout
                 item {
                     QuickActionHeader(
-                        greeting = "${greetingForHour(Instant.now().atZone(ZoneId.of("America/Sao_Paulo")).hour)}, $name",
-                        onEditName = { nameDraft = if (name == "Chefe") "" else name; showNameDialog = true },
+                        greeting = greetingForHour(Instant.now().atZone(habitZone).hour),
+                        name = name,
+                        onEditName = {
+                            nameDraft = if (name == "Chefe") "" else name
+                            showNameDialog = true
+                        },
                         onOpenHistory = onOpenHistory,
                     )
                 }
-                state.summary.activeWorkout?.let { routine -> item {
-                    ActiveRoutineBanner(routine = routine, onContinue = { onContinueRoutine(routine.type) })
-                } }
-                state.summary.haircareRoutine?.takeIf {
-                    haircareDateIsDue(it.subtitle, LocalDate.now(ZoneId.of("America/Sao_Paulo")))
-                }?.let { routine -> item {
-                    ActiveRoutineBanner(routine = routine, onContinue = { onContinueRoutine(routine.type) })
-                } }
                 item {
-                    if (state.summary.todayHabitsTotal == 0 && state.summary.priorityTasksTotal == 0) {
-                        Text("Comece pelo + para criar seu primeiro hábito ou tarefa.", style = MaterialTheme.typography.bodyMedium)
+                    DailyProgressCard(
+                        done = state.completions.size,
+                        remaining = state.remaining,
+                        next = nextRoutine,
+                        onContinue = onContinueRoutine,
+                    )
+                }
+                item { HabitWeekGrid(state.dayGrid, onOpenHistory) }
+                val otherWorkout = summary.activeWorkout?.takeUnless { it == nextRoutine }
+                if (summary.priorityTasks.isNotEmpty() || summary.todayHabits.isNotEmpty() ||
+                    otherWorkout != null || state.completions.isNotEmpty()
+                ) {
+                    item {
+                        Text(
+                            if (nextRoutine == null) "Para hoje" else "Também hoje",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                     }
-                    TodayHabitsSummaryCard(
-                        habits = state.summary.todayHabits.filter { it.status != com.ego.mobile.domain.model.HabitOccurrenceStatus.COMPLETED },
-                        totalCount = state.summary.todayHabitsTotal,
-                        onComplete = viewModel::onCompleteHabit,
-                        onUndo = viewModel::onUndoHabit,
-                        onOpenAll = onOpenHabits,
-                        onHabitSelected = { selectedHabit = it },
+                }
+                items(summary.priorityTasks, key = { "task-${it.id}" }) { task ->
+                    PriorityTaskRow(task, state.date, viewModel::onCompleteTask) { selectedTask = task }
+                }
+                otherWorkout?.let { routine ->
+                    item {
+                        TodayActivityRow(
+                            title = routine.title,
+                            label = routine.subtitle ?: "Treino",
+                            onOpen = { onContinueRoutine(routine.type) },
+                        )
+                    }
+                }
+                items(summary.todayHabits, key = { "habit-${it.habitId}" }) { habit ->
+                    TodayHabitRow(habit, viewModel::onCompleteHabit) { selectedHabit = habit }
+                }
+                items(state.completions, key = { "done-${it.type}-${it.id}" }) { done ->
+                    TodayActivityRow(
+                        title = done.title,
+                        label = when (done.type) {
+                            ActivityType.HABIT -> "Hábito"
+                            ActivityType.TASK -> "Tarefa"
+                            ActivityType.WORKOUT -> "Treino"
+                            ActivityType.HAIRCARE -> "Cabelo"
+                        },
+                        completed = true,
+                        onOpen = if (done.type == ActivityType.HABIT) onOpenHabits else onOpenHistory,
+                        onToggle = if (done.type == ActivityType.HABIT) ({ viewModel.onUndoHabit(done.id) }) else null,
                     )
                 }
                 item {
-                    PriorityTasksCard(
-                        tasks = state.summary.priorityTasks,
-                        totalCount = state.summary.priorityTasksTotal,
-                        nowMillis = System.currentTimeMillis(),
-                        onComplete = viewModel::onCompleteTask,
-                        onOpenAll = onOpenTasks,
-                        onTaskSelected = { selectedTask = it },
-                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = onOpenHabits) { Text("Ver hábitos") }
+                        TextButton(onClick = onOpenTasks) { Text("Ver tarefas") }
+                    }
                 }
-                item { HabitWeekGrid(state.dayGrid) }
             }
         }
     }
@@ -227,10 +261,5 @@ internal fun greetingForHour(hour: Int): String = when (hour) {
     else -> "Boa noite"
 }
 
-private fun haircareDateIsDue(subtitle: String?, today: LocalDate): Boolean {
-    val date = subtitle?.substringAfter("·", "")?.trim()?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return false
-    return !date.isAfter(today)
-}
-
 private fun formatDueDate(epoch: Long): String = Instant.ofEpochMilli(epoch)
-    .atZone(ZoneId.of("America/Sao_Paulo")).toLocalDate().toString()
+    .atZone(habitZone).toLocalDate().toString()

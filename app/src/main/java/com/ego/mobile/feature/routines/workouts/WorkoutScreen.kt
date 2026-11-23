@@ -1,9 +1,11 @@
 package com.ego.mobile.feature.routines.workouts
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,11 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -30,12 +29,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
-import com.ego.mobile.domain.model.WorkoutSessionStatus
+import com.ego.mobile.feature.routines.RoutineCard
+import com.ego.mobile.feature.routines.RoutineHeading
 import com.ego.mobile.feature.routines.workouts.components.ActiveWorkoutView
 import com.ego.mobile.feature.routines.workouts.components.AddExerciseDialog
 import com.ego.mobile.feature.routines.workouts.components.WorkoutHistoryView
@@ -48,6 +48,7 @@ fun WorkoutScreen(
     viewModel: WorkoutViewModel = rememberWorkoutViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val pendingRetry by viewModel.pendingRetry.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showStartDialog by remember { mutableStateOf(false) }
@@ -60,12 +61,15 @@ fun WorkoutScreen(
         }
     }
 
-    val pendingRetry by viewModel.pendingRetry.collectAsState()
     LaunchedEffect(uiState.errorMessage, pendingRetry) {
         uiState.errorMessage?.let { message ->
             if (pendingRetry) {
-                if (snackbarHostState.showSnackbar(message, "Tentar novamente", duration = androidx.compose.material3.SnackbarDuration.Indefinite) ==
-                    androidx.compose.material3.SnackbarResult.ActionPerformed) viewModel.retryWrite()
+                if (snackbarHostState.showSnackbar(
+                        message,
+                        actionLabel = "Tentar novamente",
+                        duration = androidx.compose.material3.SnackbarDuration.Indefinite,
+                    ) == androidx.compose.material3.SnackbarResult.ActionPerformed
+                ) viewModel.retryWrite()
             } else snackbarHostState.showSnackbar(message)
             viewModel.clearError()
         }
@@ -96,7 +100,10 @@ fun WorkoutScreen(
         }
     }
 
+    BackHandler(enabled = viewingActiveWorkout && uiState.hasActiveSession) { viewingActiveWorkout = false }
+
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
@@ -116,108 +123,44 @@ fun WorkoutScreen(
                 val activeSession = uiState.activeSession
 
                 if (viewingActiveWorkout && activeSession != null) {
-                    // Tela de execução da sessão ativa
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        ActiveWorkoutView(
-                            session = activeSession,
-                            elapsedTimeMillis = uiState.elapsedTimeMillis,
-                            onPause = { viewModel.pauseSession() },
-                            onResume = { viewModel.resumeSession() },
-                            onComplete = { viewModel.completeSession() },
-                            onDiscard = { viewModel.discardSession() },
-                            onAddExerciseClick = { showAddExerciseDialog = true },
-                            onOverview = { viewingActiveWorkout = false },
-                            onEditExercise = viewModel::updateExercise,
-                            onChange = viewModel::changeSet,
-                            onAppend = viewModel::appendSet,
-                            onRemoveExercise = { exId -> viewModel.removeExercise(exId) },
-                        )
-                    }
+                    ActiveWorkoutView(
+                        session = activeSession,
+                        elapsedTimeMillis = uiState.elapsedTimeMillis,
+                        onPause = viewModel::pauseSession,
+                        onResume = viewModel::resumeSession,
+                        onComplete = viewModel::completeSession,
+                        onDiscard = viewModel::discardSession,
+                        onOverview = { viewingActiveWorkout = false },
+                        onAddExerciseClick = { showAddExerciseDialog = true },
+                        onEditExercise = viewModel::updateExercise,
+                        onChange = viewModel::changeSet,
+                        onAppend = viewModel::appendSet,
+                        onRemoveExercise = viewModel::removeExercise,
+                    )
                 } else {
-                    // Painel de entrada / Visão Geral
                     LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                            .testTag("workout_overview"),
+                        modifier = Modifier.fillMaxSize().testTag("workout_overview"),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        // Banner de Sessão Ativa (se houver)
-                        if (activeSession != null) {
-                            item {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    ),
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                    ) {
-                                        Text(
-                                            text = "⚡ Treino em andamento",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = "${activeSession.title} • Tempo: ${formatDuration(uiState.elapsedTimeMillis)}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Button(
-                                            onClick = { viewingActiveWorkout = true },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            Text("Continuar Treino")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Ação de iniciar novo treino
+                        item { RoutineHeading("Treinos", "Vamos treinar?") }
                         item {
-                            Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                ) {
+                            RoutineCard {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(activeSession?.title ?: "Iniciar treino", style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        text = "Iniciar Novo Treino",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = "Registre seus exercícios, séries, repetições e cargas em tempo real.",
+                                        if (activeSession != null) "Treino ativo · ${formatDuration(uiState.elapsedTimeMillis)}"
+                                        else "Registre exercícios, séries, repetições e cargas em tempo real.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    Spacer(modifier = Modifier.height(12.dp))
                                     Button(
-                                        onClick = {
-                                            if (activeSession != null) {
-                                                viewingActiveWorkout = true
-                                            } else {
-                                                showStartDialog = true
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Text(
-                                            if (activeSession != null) "Ver Treino Ativo" else "Iniciar Treino",
-                                        )
-                                    }
+                                        onClick = { if (activeSession == null) showStartDialog = true else viewingActiveWorkout = true },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    ) { Text(if (activeSession == null) "Iniciar treino" else "Continuar treino") }
                                 }
                             }
                         }
-
                         item {
                             WorkoutTemplatesSection(
                                 templates = uiState.templates,
@@ -228,9 +171,10 @@ fun WorkoutScreen(
                             )
                         }
 
-                        item { WorkoutStatisticsSection(stats = uiState.stats) }
+                        if (uiState.completedSessions.isNotEmpty()) {
+                            item { WorkoutStatisticsSection(stats = uiState.stats) }
+                        }
 
-                        // Histórico de Treinos
                         item {
                             WorkoutHistoryView(
                                 completedSessions = uiState.completedSessions,

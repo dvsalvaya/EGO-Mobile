@@ -1,5 +1,7 @@
 package com.ego.mobile.feature.routines.workouts.components
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,17 +9,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ego.mobile.R
 import com.ego.mobile.domain.model.WorkoutSession
-import com.ego.mobile.feature.common.EmptyState
-import com.ego.mobile.feature.common.SectionHeader
+import com.ego.mobile.feature.routines.RoutineCard
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -30,22 +34,24 @@ fun WorkoutHistoryView(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
-        SectionHeader(title = "Histórico de Treinos")
+        Text("Histórico", style = MaterialTheme.typography.titleMedium)
 
         Spacer(modifier = Modifier.height(12.dp))
 
         if (completedSessions.isEmpty()) {
-            EmptyState(
-                title = "Nenhum treino concluído ainda",
-                message = "Nenhum treino concluído ainda. Inicie seu primeiro treino acima!",
-                actionLabel = "Começar primeiro treino",
-                onActionClick = onStartWorkout,
-                isCard = true,
-            )
+            RoutineCard {
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir treino", onClick = onStartWorkout).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_workouts), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Seus treinos aparecerão aqui.", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         } else {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -61,12 +67,11 @@ fun WorkoutHistoryView(
 
 @Composable
 private fun HistoricalSessionItem(session: WorkoutSession) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    RoutineCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .testTag("workout_history_session_${session.id}")
                 .padding(14.dp),
         ) {
             Row(

@@ -20,8 +20,9 @@ fun RescheduleStepDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    val initialMillis = remember(initialDate) {
-        LocalDate.parse(initialDate).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val initialMillis = remember(initialDate, today) {
+        maxOf(LocalDate.parse(initialDate), today.plusDays(1))
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialMillis,
@@ -32,7 +33,9 @@ fun RescheduleStepDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
-                enabled = datePickerState.selectedDateMillis != null,
+                enabled = datePickerState.selectedDateMillis?.let {
+                    Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().isAfter(today)
+                } == true,
                 onClick = {
                     val selectedMillis = datePickerState.selectedDateMillis ?: return@TextButton
                     val date = Instant.ofEpochMilli(selectedMillis)

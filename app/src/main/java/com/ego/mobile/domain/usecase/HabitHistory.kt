@@ -11,7 +11,9 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
 internal fun habitDates(clock: Clock = Clock.system(habitZone)) = flow {
     while (true) {
@@ -21,7 +23,7 @@ internal fun habitDates(clock: Clock = Clock.system(habitZone)) = flow {
         val midnight = today.plusDays(1).atStartOfDay(clock.zone).toInstant()
         delay(Duration.between(clock.instant(), midnight).toMillis().coerceAtLeast(1L))
     }
-}
+}.flowOn(Dispatchers.Default)
 
 internal fun HabitCalendar.history(today: LocalDate): List<HistoryItem> {
     val start = firstDate ?: return emptyList()

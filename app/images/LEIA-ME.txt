@@ -1,0 +1,17 @@
+EGO Mobile - proposta visual (21/11/2026)
+
+00-visao-geral.png   as 9 telas lado a lado
+telas/               9 telas em PNG, 780x1688 (o dobro de 390x844, para ficar nítido)
+widgets/             3 widgets em PNG (Hoje 2x2, Hoje 4x2, Checklist 4x4), no dobro do tamanho de projeto
+icone/               ícone escolhido: Coroa de dias, "menta só no eu"
+  ic_launcher_foreground_432.png   primeiro plano com fundo transparente (108 dp a 4x)
+  ic_launcher_monochrome_432.png   camada monocromática (tema Android 13+), preto sobre transparente
+  ic_launcher_completo_1024.png    fundo #0B0B0C + primeiro plano, tela cheia de 108 dp
+  ic_launcher_quadrado_512.png     recorte visível (72 dp), quadrado
+  ic_launcher_redondo_512.png      recorte visível (72 dp) com máscara circular
+  svg/                             versões vetoriais (foreground, monochrome, completo)
+
+Observações
+- Os nomes de hábitos, tarefas, treinos, horários e números nas telas são exemplos, não dados reais.
+- As fontes usadas nas imagens são Inter; as cores principais são #0B0B0C (fundo), #F5F5F5 (texto) e #6EE7B7 (menta).
+- Fundo do ícone: cor sólida #0B0B0C.

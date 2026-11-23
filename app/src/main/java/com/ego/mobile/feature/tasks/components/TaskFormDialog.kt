@@ -1,36 +1,19 @@
 package com.ego.mobile.feature.tasks.components
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ego.mobile.domain.model.Task
+import com.ego.mobile.feature.tasks.PRODUCT_ZONE
+import com.ego.mobile.feature.tasks.TaskChoice
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -41,93 +24,73 @@ fun TaskFormDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, description: String?, dueAt: Long?) -> Unit,
 ) {
-    var title by remember(task?.id) { mutableStateOf(task?.title.orEmpty()) }
-    var description by remember(task?.id) { mutableStateOf(task?.description.orEmpty()) }
-    var dueAt by remember(task?.id) { mutableLongStateOf(task?.dueAt ?: 0L) }
-    var hasDueDate by remember(task?.id) { mutableStateOf(task?.dueAt != null) }
+    var title by remember(task) { mutableStateOf(task?.title.orEmpty()) }
+    var description by remember(task) { mutableStateOf(task?.description.orEmpty()) }
+    var showDescription by remember(task) { mutableStateOf(description.isNotEmpty()) }
+    val original = task?.dueAt?.let { Instant.ofEpochMilli(it).atZone(PRODUCT_ZONE) }
+    var dueDate by remember(task) { mutableStateOf(original?.toLocalDate()) }
+    val initialTime = original?.toLocalTime()?.takeUnless { it == LocalTime.MIDNIGHT }?.format(hourMinute).orEmpty()
+    var timeText by remember(task) { mutableStateOf(initialTime) }
     var showDatePicker by remember { mutableStateOf(false) }
     var titleError by remember { mutableStateOf(false) }
+    var timeError by remember { mutableStateOf(false) }
     val descriptionError = description.length > 300
+    val today = LocalDate.now(PRODUCT_ZONE)
+    val tomorrow = today.plusDays(1)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (task == null) "Nova tarefa" else "Editar tarefa", style = MaterialTheme.typography.headlineSmall)
-            OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it.take(120); titleError = false },
-                    label = { Text("Título") },
-                    singleLine = true,
-                    isError = titleError,
-                    supportingText = if (titleError) {
-                        { Text("Informe um título de 1 a 100 caracteres.") }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it.take(301) },
-                    label = { Text("Descrição (opcional)") },
-                    minLines = 2,
-                    maxLines = 4,
-                    isError = descriptionError,
-                    supportingText = if (descriptionError) {
-                        { Text("A descrição deve ter até 300 caracteres.") }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        if (hasDueDate) {
-                            "Prazo: ${formatDate(dueAt)}"
-                        } else {
-                            "Adicionar prazo (opcional)"
-                        },
-                    )
-                }
-            if (hasDueDate) {
-                TextButton(
-                        onClick = { hasDueDate = false },
-                        modifier = Modifier.align(androidx.compose.ui.Alignment.End),
-                ) {
-                    Text("Remover prazo")
-                }
+            OutlinedTextField(value = title, onValueChange = { title = it; titleError = false },
+                label = { Text("Título") }, placeholder = { Text("Ex.: Enviar relatório") }, singleLine = true,
+                isError = titleError, supportingText = if (titleError) {{ Text("Informe um título de 1 a 100 caracteres.") }} else null,
+                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
+            Text("Prazo (opcional)", style = MaterialTheme.typography.labelLarge)
+            val customDate = dueDate?.takeUnless { it == today || it == tomorrow }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TaskChoice("Hoje", dueDate == today) { dueDate = today }
+                TaskChoice("Amanhã", dueDate == tomorrow) { dueDate = tomorrow }
+                TaskChoice(customDate?.format(DATE_FORMATTER) ?: "Escolher data", customDate != null) { showDatePicker = true }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
-                Button(
-                    onClick = {
-                        titleError = title.trim().length !in 1..100
-                        if (!titleError && !descriptionError) {
-                            onSave(title.trim(), description.trim().takeIf(String::isNotEmpty), dueAt.takeIf { hasDueDate })
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                ) { Text("Salvar") }
+            if (dueDate != null) {
+                TextButton(onClick = { dueDate = null; timeText = ""; timeError = false }) { Text("Remover prazo") }
             }
+            OutlinedTextField(value = timeText, onValueChange = { timeText = it; timeError = false },
+                enabled = dueDate != null, label = { Text("Horário (opcional)") }, placeholder = { Text("HH:mm") },
+                singleLine = true, isError = timeError,
+                supportingText = if (timeError) {{ Text("Informe um horário entre 00:00 e 23:59.") }} else null,
+                shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
+            if (showDescription) {
+                OutlinedTextField(value = description, onValueChange = { description = it },
+                    label = { Text("Descrição (opcional)") }, maxLines = 4, isError = descriptionError,
+                    supportingText = if (descriptionError) {{ Text("A descrição deve ter até 300 caracteres.") }} else null,
+                    modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium)
+            } else {
+                TextButton(onClick = { showDescription = true }) { Text("Adicionar descrição") }
+            }
+            Button(onClick = {
+                titleError = title.trim().length !in 1..100
+                val time = if (timeText.isBlank()) LocalTime.MIDNIGHT
+                    else runCatching { LocalTime.parse(timeText.trim(), strictTime) }.getOrNull()
+                timeError = dueDate != null && time == null
+                if (!titleError && !descriptionError && !timeError) {
+                    val dueAt = dueDate?.let { date ->
+                        if (date == original?.toLocalDate() && timeText == initialTime) task?.dueAt
+                        else toDueAt(date, time ?: LocalTime.MIDNIGHT)
+                    }
+                    onSave(title.trim(), description.trim().ifEmpty { null }, dueAt)
+                }
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Salvar tarefa") }
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
         }
     }
 
     if (showDatePicker) {
-        TaskDatePickerDialog(
-            initialDate = if (hasDueDate) toLocalDate(dueAt) else null,
-            onDismiss = { showDatePicker = false },
-            onSelect = {
-                dueAt = toDueAt(it)
-                hasDueDate = true
-                showDatePicker = false
-            },
-        )
+        TaskDatePickerDialog(initialDate = dueDate ?: today, onDismiss = { showDatePicker = false },
+            onSelect = { dueDate = it; showDatePicker = false })
     }
 }
 
@@ -168,15 +131,11 @@ internal fun TaskDatePickerDialog(
     }
 }
 
-internal fun toDueAt(date: LocalDate): Long = date
-    .atStartOfDay(ZoneId.of("America/Sao_Paulo"))
-    .toInstant()
-    .toEpochMilli()
+internal fun toDueAt(date: LocalDate, time: LocalTime = LocalTime.MIDNIGHT): Long =
+    date.atTime(time).atZone(PRODUCT_ZONE).toInstant().toEpochMilli()
 
 internal fun toLocalDate(epochMillis: Long): LocalDate =
-    Instant.ofEpochMilli(epochMillis).atZone(ZoneId.of("America/Sao_Paulo")).toLocalDate()
+    Instant.ofEpochMilli(epochMillis).atZone(PRODUCT_ZONE).toLocalDate()
 
-private fun formatDate(epochMillis: Long): String =
-    DATE_FORMATTER.format(toLocalDate(epochMillis))
-
+private val strictTime = hourMinute.withResolverStyle(java.time.format.ResolverStyle.STRICT)
 private val DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy")

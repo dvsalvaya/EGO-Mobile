@@ -30,6 +30,7 @@ fun LazyListScope.HaircareHistoryList(history: List<HaircareOccurrence>) {
     item(key = "haircare_history_heading") {
         Text(
             text = "Histórico de cuidados",
+            modifier = Modifier.padding(horizontal = 8.dp),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -50,7 +51,7 @@ private fun HaircareHistoryCard(occurrence: HaircareOccurrence) {
             .format(executionDateFormatter)
     } ?: "data indisponível"
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = occurrence.stepType.displayName,

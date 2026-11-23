@@ -21,7 +21,8 @@ class TaskGroupingTest {
         val groups = TasksUiState(openTasks = tasks, currentTimeMillis = now).taskGroups
         assertEquals(listOf("Ontem"), groups[0].tasks.map { it.title })
         assertEquals(listOf("Hoje"), groups[1].tasks.map { it.title })
-        assertEquals(listOf("Amanhã", "Sem prazo"), groups[2].tasks.map { it.title })
+        assertEquals(listOf("Amanhã"), groups[2].tasks.map { it.title })
+        assertEquals(listOf("Sem prazo"), groups[3].tasks.map { it.title })
         assertEquals(4, groups.flatMap { it.tasks }.map { it.id }.toSet().size)
     }
 

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
@@ -20,13 +21,14 @@ import com.ego.mobile.domain.model.Habit
 import com.ego.mobile.domain.model.HabitFrequency
 import com.ego.mobile.domain.model.Task
 import com.ego.mobile.domain.usecase.GetConsolidatedHistoryUseCase
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import java.time.LocalDate
-import java.time.ZoneId
 
 class HistoryScreenTest {
     @get:Rule
@@ -91,20 +93,21 @@ class HistoryScreenTest {
         composeRule.setContent { MaterialTheme { HistoryScreen(viewModel) } }
         composeRule.waitUntil(5_000) { viewModel.uiState.value.items.any { it.title == "Meditar" } }
         composeRule.onNodeWithText("Hábitos").performClick()
-        composeRule.onNodeWithText("Ver registro").performClick()
+        composeRule.onNodeWithText("Meditar").performClick()
         composeRule.onNodeWithText("Não fiz").performClick()
         composeRule.waitUntil(5_000) { viewModel.uiState.value.visibleItems.singleOrNull()?.status == "Não fiz" }
         composeRule.onNodeWithText("Fiz nesse dia").performClick()
         composeRule.waitUntil(5_000) { viewModel.uiState.value.visibleItems.singleOrNull()?.status == "COMPLETED" }
         composeRule.onNodeWithText("Fechar").performClick()
-        composeRule.onNodeWithText("Concluído").assertIsDisplayed()
+        composeRule.onNodeWithText("Meditar").assertIsDisplayed()
     }
 
     @Test
     fun showsTimelineAndFiltersByActivityType() {
+        var navigatedBack = false
         composeRule.setContent {
             MaterialTheme {
-                HistoryScreen(viewModel = viewModel)
+                HistoryScreen(viewModel = viewModel, onBack = { navigatedBack = true })
             }
         }
         composeRule.waitUntil(5_000) {
@@ -112,6 +115,7 @@ class HistoryScreenTest {
         }
 
         composeRule.onNodeWithText("Histórico").assertIsDisplayed()
+        composeRule.onNodeWithText("HOJE,", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Revisar proposta").assertIsDisplayed()
         composeRule.onNodeWithText("Meditar").assertIsDisplayed()
 
@@ -123,8 +127,10 @@ class HistoryScreenTest {
         composeRule.onNodeWithText("Revisar proposta").assertIsDisplayed()
         composeRule.onAllNodesWithText("Meditar").assertCountEquals(0)
 
-        composeRule.onNodeWithText("Todas").performClick()
+        composeRule.onNodeWithText("Tudo").performClick()
         composeRule.onNodeWithText("Meditar").assertIsDisplayed()
         composeRule.onNodeWithText("Revisar proposta").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Voltar").performClick()
+        composeRule.runOnIdle { assertTrue(navigatedBack) }
     }
 }

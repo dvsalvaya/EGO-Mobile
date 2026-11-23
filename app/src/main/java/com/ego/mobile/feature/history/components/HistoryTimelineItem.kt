@@ -1,93 +1,109 @@
 package com.ego.mobile.feature.history.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.ego.mobile.R
 import com.ego.mobile.domain.model.ActivityType
-import com.ego.mobile.domain.model.HistoryItem
 import com.ego.mobile.domain.model.HabitPeriod
+import com.ego.mobile.domain.model.HistoryItem
+import com.ego.mobile.domain.model.habitZone
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import com.ego.mobile.domain.model.habitZone
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+internal val HistoryItem.recordDay: LocalDate
+    get() = habitPeriod?.takeIf { it.weeklyTarget == null }?.start ?: occurredAt.toLocalDateTime().toLocalDate()
+
 @Composable
-fun HistoryTimelineItem(
+internal fun HistoryTimelineItem(
     item: HistoryItem,
-    onCorrect: (Long, LocalDate, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
+    workoutMinutes: Long?,
+    onOpenPeriod: (HabitPeriod) -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     val period = item.habitPeriod
-    var showDetails by rememberSaveable(period?.habitId, period?.start, period?.weeklyTarget) { mutableStateOf(false) }
-    Card(modifier = modifier.fillMaxWidth()) {
+    val dateTime = item.occurredAt.toLocalDateTime()
+    val detail = when {
+        period?.weeklyTarget != null -> "Semana de ${SHORT_DATE.format(period.start)} a ${SHORT_DATE.format(period.start.plusDays(6))}"
+        period != null -> null
+        else -> item.subtitle
+    }
+    val trailing = when {
+        item.status != "COMPLETED" -> item.status
+        item.type == ActivityType.WORKOUT && workoutMinutes != null -> "$workoutMinutes min"
+        period == null -> TIME.format(dateTime)
+        else -> period.days.single().occurrence?.completedAt?.toLocalDateTime()
+            ?.takeIf { it.toLocalDate() == period.start && it.toLocalTime() != LocalTime.MIDNIGHT }
+            ?.format(TIME) ?: "Concluído"
+    }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surfaceContainer,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        val openRecord = if (period == null) Modifier else Modifier.clickable(onClickLabel = "Ver registro") {
+            onOpenPeriod(period)
+        }
         Row(
-            modifier = Modifier.padding(16.dp),
+            Modifier.fillMaxWidth().then(openRecord).heightIn(min = 64.dp).padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = when (item.type) {
-                    ActivityType.HABIT -> "H"
-                    ActivityType.TASK -> "T"
-                    ActivityType.WORKOUT -> "W"
-                    ActivityType.HAIRCARE -> "C"
-                },
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                item.subtitle?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
+            Box(
+                Modifier.size(40.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val (icon, label) = when (item.type) {
+                    ActivityType.HABIT -> R.drawable.ic_habits to "Hábito"
+                    ActivityType.TASK -> R.drawable.ic_tasks to "Tarefa"
+                    ActivityType.WORKOUT -> R.drawable.ic_workouts to "Treino"
+                    ActivityType.HAIRCARE -> R.drawable.ic_haircare to "Cabelo"
                 }
-                Text(
-                    text = if (period?.weeklyTarget != null) {
-                        "Semana de ${DATE.format(period.start)} a ${DATE.format(period.start.plusDays(6))}"
-                    } else if (period != null) {
-                        "Hábito · ${recordDate(period.start, period.days.single().occurrence?.completedAt)}"
-                    } else {
-                        "${typeLabel(item.type)} · ${DATE_TIME_FORMATTER.format(item.occurredAt.toLocalDateTime())}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = if (item.status == "COMPLETED") "Concluído" else item.status,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                if (period != null) {
-                    TextButton(onClick = { showDetails = true }) { Text("Ver registro") }
+                Icon(painterResource(icon), label, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(item.title, style = MaterialTheme.typography.bodyLarge)
+                detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+                if (period?.weeklyTarget != null) {
+                    item.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
+            Text(trailing, Modifier.widthIn(max = 100.dp), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
-    }
-    if (showDetails && period != null) {
-        HabitRecordDialog(item.title, period, onCorrect, onDismiss = { showDetails = false })
     }
 }
 
+private val SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM")
+private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+
 @Composable
-private fun HabitRecordDialog(
+internal fun HabitRecordDialog(
     title: String,
     period: HabitPeriod,
     onCorrect: (Long, LocalDate, Boolean) -> Unit,
@@ -126,13 +142,6 @@ private fun recordDate(date: LocalDate, completedAt: Long?): String {
     } else {
         DATE.format(date)
     }
-}
-
-private fun typeLabel(type: ActivityType): String = when (type) {
-    ActivityType.HABIT -> "Hábito"
-    ActivityType.TASK -> "Tarefa"
-    ActivityType.WORKOUT -> "Treino"
-    ActivityType.HAIRCARE -> "Cuidado capilar"
 }
 
 private fun Long.toLocalDateTime() = Instant.ofEpochMilli(this)

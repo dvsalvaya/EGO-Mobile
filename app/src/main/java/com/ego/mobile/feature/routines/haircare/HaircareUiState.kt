@@ -19,9 +19,13 @@ sealed interface HaircareUiState {
         val history: List<HaircareOccurrence>,
         val selectedMonth: YearMonth,
         val selectedDate: LocalDate,
-        val calendarOccurrences: List<HaircareOccurrence>,
+        val occurrences: List<HaircareOccurrence>,
+        val today: LocalDate,
         val errorMessage: String? = null,
-    ) : HaircareUiState
+    ) : HaircareUiState {
+        val calendarOccurrences: List<HaircareOccurrence>
+            get() = occurrences.filter { it.scheduledDate.startsWith("$selectedMonth-") }
+    }
 
     data class Error(val message: String) : HaircareUiState
 }

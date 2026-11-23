@@ -1,5 +1,10 @@
 package com.ego.mobile.feature.routines.haircare
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,9 +30,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.text.KeyboardOptions
-import com.ego.mobile.widget.WidgetRequest
-import com.ego.mobile.widget.WidgetRoute
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,28 +40,40 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.ego.mobile.domain.model.HaircareOccurrence
+import com.ego.mobile.R
 import com.ego.mobile.domain.model.HaircareOccurrenceStatus
 import com.ego.mobile.domain.model.HaircarePresetStep
 import com.ego.mobile.domain.model.HaircareStepType
+import com.ego.mobile.domain.model.HaircareRoutineSource
+import com.ego.mobile.feature.routines.RoutineHeading
+import com.ego.mobile.feature.routines.haircare.components.HaircareWeek
+import com.ego.mobile.feature.routines.haircare.components.haircareLocale
+import com.ego.mobile.feature.routines.haircare.components.label
+import java.time.DayOfWeek
+import java.time.format.DateTimeFormatter
 import com.ego.mobile.feature.routines.haircare.components.CurrentStepCard
 import com.ego.mobile.feature.routines.haircare.components.HaircareHistoryList
 import com.ego.mobile.feature.routines.haircare.components.RescheduleStepDialog
 import com.ego.mobile.feature.routines.haircare.components.HaircareCalendar
 import com.ego.mobile.feature.common.EmptyState as CommonEmptyState
+import com.ego.mobile.widget.WidgetRequest
 import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
 fun HaircareScreen(
     viewModel: HaircareViewModel = rememberHaircareViewModel(),
-    request: WidgetRequest? = null, consumed: () -> Unit = {},
+    request: WidgetRequest? = null,
+    consumed: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -64,7 +81,7 @@ fun HaircareScreen(
     var reschedulingDate by remember { mutableStateOf<String?>(null) }
     var showCustomRoutineDialog by remember { mutableStateOf(false) }
 
-    var selectedId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
     val state = uiState as? HaircareUiState.ActiveRoutine
     val selected = state?.let { (it.upcomingSteps + it.history + listOfNotNull(it.currentStep)).find { step -> step.id == selectedId } }
     LaunchedEffect(request, uiState is HaircareUiState.Loading) {
@@ -118,6 +135,7 @@ fun HaircareScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Box(
@@ -126,39 +144,38 @@ fun HaircareScreen(
                 .padding(paddingValues),
         ) {
             when (val state = uiState) {
-                HaircareUiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                is HaircareUiState.Error -> Text(
-                    text = state.message,
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    color = MaterialTheme.colorScheme.error,
-                )
-                is HaircareUiState.NoRoutineConfigured -> NoRoutineScreen(
-                    onAdoptPreset = { viewModel.adoptStandardPreset() },
-                    onCreateCustom = { showCustomRoutineDialog = true },
-                )
-                is HaircareUiState.ActiveRoutine -> ActiveRoutineScreen(
-                    state = state,
-                    onRecordExecution = { id -> viewModel.recordExecution(id) },
-                    onReschedule = { step ->
-                        reschedulingStepId = step.id
-                        reschedulingDate = step.scheduledDate
-                    },
-                    onPreviousMonth = viewModel::showPreviousMonth,
-                    onNextMonth = viewModel::showNextMonth,
-                    onSelectDate = viewModel::selectDate,
-                )
+                is HaircareUiState.Loading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                is HaircareUiState.NoRoutineConfigured -> {
+                    NoRoutineScreen(
+                        onSelectPreset = { viewModel.adoptStandardPreset() },
+                        onCreateCustom = { showCustomRoutineDialog = true },
+                    )
+                }
+                is HaircareUiState.ActiveRoutine -> {
+                    ActiveRoutineScreen(
+                        state = state,
+                        onRecordExecution = { id -> viewModel.recordExecution(id) },
+                        onReschedule = { step ->
+                            reschedulingStepId = step.id
+                            reschedulingDate = step.scheduledDate
+                        },
+                        onPreviousMonth = { viewModel.showPreviousMonth() },
+                        onNextMonth = { viewModel.showNextMonth() },
+                        onSelectDate = { date -> viewModel.selectDate(date) },
+                        onShowDetails = { selectedId = it },
+                    )
+                }
+                is HaircareUiState.Error -> {
+                    Text(
+                        text = state.message,
+                        modifier = Modifier.align(Alignment.Center),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
-    }
-
-    if (showCustomRoutineDialog) {
-        CustomRoutineDialog(
-            onDismiss = { showCustomRoutineDialog = false },
-            onCreate = { name, steps ->
-                showCustomRoutineDialog = false
-                viewModel.createCustomRoutine(name, steps)
-            },
-        )
     }
 
     val stepId = reschedulingStepId
@@ -166,15 +183,26 @@ fun HaircareScreen(
     if (stepId != null && initialDate != null) {
         RescheduleStepDialog(
             initialDate = initialDate,
-            today = LocalDate.now(ZoneId.of("America/Sao_Paulo")),
+            today = (uiState as? HaircareUiState.ActiveRoutine)?.today
+                ?: LocalDate.now(ZoneId.of("America/Sao_Paulo")),
             onDismiss = {
                 reschedulingStepId = null
                 reschedulingDate = null
             },
-            onConfirm = { date ->
-                viewModel.rescheduleStep(stepId, date)
+            onConfirm = { newDate ->
+                viewModel.rescheduleStep(stepId, newDate)
                 reschedulingStepId = null
                 reschedulingDate = null
+            },
+        )
+    }
+
+    if (showCustomRoutineDialog) {
+        CustomRoutineDialog(
+            onDismiss = { showCustomRoutineDialog = false },
+            onCreate = { name, steps ->
+                viewModel.createCustomRoutine(name, steps)
+                showCustomRoutineDialog = false
             },
         )
     }
@@ -182,26 +210,32 @@ fun HaircareScreen(
 
 @Composable
 private fun NoRoutineScreen(
-    onAdoptPreset: () -> Unit,
+    onSelectPreset: (HaircareRoutineSource) -> Unit,
     onCreateCustom: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
+            .verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        RoutineHeading("Cabelo", "Cuidados capilares")
         CommonEmptyState(
-            title = "Cuidados capilares",
+            title = "Crie seu cronograma",
             message = "Monte uma rotina flexível e registre cada etapa quando realmente acontecer.",
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(modifier = Modifier.height(20.dp))
-        Button(onClick = onAdoptPreset, modifier = Modifier.fillMaxWidth()) {
-            Text("Começar com Cronograma Capilar Básico")
+        Text("Comece com uma sugestão", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+        Button(
+            onClick = { onSelectPreset(HaircareRoutineSource.PRESET) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Text("Cronograma básico equilibrado")
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(onClick = onCreateCustom, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = onCreateCustom,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
             Text("Criar rotina personalizada")
         }
     }
@@ -215,111 +249,128 @@ private fun ActiveRoutineScreen(
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
+    onShowDetails: (Long) -> Unit,
 ) {
+    var showMonth by rememberSaveable(state.routine.id) { mutableStateOf(false) }
+    var detailsDate by rememberSaveable(state.routine.id) { mutableStateOf<String?>(null) }
+    var showRoutineDetails by rememberSaveable(state.routine.id) { mutableStateOf(false) }
+    var showAllUpcoming by rememberSaveable(state.routine.id) { mutableStateOf(false) }
+
+    val openDay = { date: LocalDate ->
+        onSelectDate(date)
+        detailsDate = date.toString()
+    }
+
+    val upcoming = state.occurrences
+        .filter { it.scheduledDate >= state.today.toString() }
+        .groupBy { it.scheduledDate }
+        .toList()
+        .sortedBy { it.first }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 16.dp)
-            .testTag("haircare_screen_list"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .testTag("haircare_active_screen"),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Column {
-                Text(
-                    text = state.routine.name,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                state.routine.description?.let { description ->
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                RoutineHeading("Cabelo", state.routine.name, Modifier.weight(1f))
+                IconButton(onClick = { showRoutineDetails = true }) {
+                    Icon(painterResource(R.drawable.ic_edit), contentDescription = "Informações da rotina")
                 }
             }
         }
         item {
-            Text("Calendário capilar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            HaircareCalendar(
-                month = state.selectedMonth,
-                selectedDate = state.selectedDate,
-                occurrences = state.calendarOccurrences,
-                onPreviousMonth = onPreviousMonth,
-                onNextMonth = onNextMonth,
-                onSelectDate = onSelectDate,
-            )
-        }
-        item {
-            Text("Etapas de ${state.selectedDate.dayOfMonth}/${state.selectedDate.monthValue}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        }
-        val selectedDayOccurrences = state.calendarOccurrences.filter { it.scheduledDate == state.selectedDate.toString() }
-        if (selectedDayOccurrences.isEmpty()) {
-            item { Text("Nenhuma etapa neste dia.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            items(selectedDayOccurrences, key = { "calendar-${it.id}" }) { occurrence ->
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(occurrence.stepTitle, style = MaterialTheme.typography.bodyMedium)
-                        Text("${occurrence.stepType.displayName} · ${if (occurrence.status == HaircareOccurrenceStatus.COMPLETED) "Concluída" else if (occurrence.status == HaircareOccurrenceStatus.RESCHEDULED) "Reagendada" else "Pendente"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (occurrence.status == HaircareOccurrenceStatus.PENDING || occurrence.status == HaircareOccurrenceStatus.RESCHEDULED) {
-                        Column(horizontalAlignment = Alignment.End) {
-                            TextButton(onClick = { onRecordExecution(occurrence.id) }) { Text("Registrar execução") }
-                            TextButton(onClick = { onReschedule(occurrence) }) { Text("Reagendar") }
-                        }
-                    }
-                }
+            TextButton(onClick = { showMonth = !showMonth }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showMonth) "Ver semana" else "Ver mês")
             }
-        }
-        item {
-            val currentStep = state.currentStep
-            if (currentStep == null) {
-                CommonEmptyState(
-                    title = "Tudo em dia",
-                    message = "Não há etapas pendentes nesta rotina.",
-                    isCard = true,
+            if (showMonth) {
+                HaircareCalendar(
+                    month = state.selectedMonth,
+                    occurrences = state.occurrences,
+                    selectedDate = state.selectedDate,
+                    onPreviousMonth = onPreviousMonth,
+                    onNextMonth = onNextMonth,
+                    onSelectDate = openDay,
                 )
             } else {
-                CurrentStepCard(
-                    occurrence = currentStep,
-                    onRecordExecution = { onRecordExecution(currentStep.id) },
-                    onReschedule = { onReschedule(currentStep) },
+                HaircareWeek(
+                    occurrences = state.occurrences,
+                    selectedDate = state.selectedDate,
+                    onSelectDate = openDay,
                 )
             }
         }
-        if (state.upcomingSteps.isNotEmpty()) {
-            item {
-                Text(
-                    text = "Próximas etapas",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            items(state.upcomingSteps, key = { it.id }) { step ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+        item {
+            val current = state.currentStep
+            if (current != null) CurrentStepCard(
+                occurrence = current,
+                today = state.today,
+                onRecordExecution = { onRecordExecution(current.id) },
+                onDetails = { onShowDetails(current.id) },
+            ) else Text("Sem etapas pendentes.", Modifier.padding(horizontal = 8.dp))
+        }
+        if (upcoming.isNotEmpty()) {
+            item { Text("Próximas etapas", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium) }
+            items(if (showAllUpcoming) upcoming else upcoming.take(3), key = { it.first }) { (date, steps) ->
+                val day = LocalDate.parse(date)
+                val weekday = day.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, haircareLocale)
+                    .trimEnd('.').replaceFirstChar { it.titlecase(haircareLocale) }
+                Column(Modifier.padding(horizontal = 8.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        Modifier.fillMaxWidth().clickable(onClickLabel = "Ver etapas do dia") { openDay(day) }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
-                            Text(step.stepTitle, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "${step.stepType.displayName} · ${step.scheduledDate}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (step.status == HaircareOccurrenceStatus.RESCHEDULED) {
-                            Text("Reagendada", style = MaterialTheme.typography.labelSmall)
-                        }
+                        Text("$weekday ${day.dayOfMonth}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(if (steps.size == 1) "1 etapa" else "${steps.size} etapas",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (upcoming.size > 3) {
+                item {
+                    TextButton(onClick = { showAllUpcoming = !showAllUpcoming }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(if (showAllUpcoming) "Ver menos etapas" else "Ver todas as etapas")
                     }
                 }
             }
         }
         HaircareHistoryList(state.history)
+    }
+    if (showRoutineDetails) {
+        AlertDialog(
+            onDismissRequest = { showRoutineDetails = false },
+            title = { Text(state.routine.name) },
+            text = { Text(state.routine.description ?: "Rotina personalizada de cuidados capilares.") },
+            confirmButton = { TextButton(onClick = { showRoutineDetails = false }) { Text("Fechar") } },
+        )
+    }
+    detailsDate?.let { date ->
+        val steps = state.occurrences.filter { it.scheduledDate == date }
+        val day = LocalDate.parse(date)
+        AlertDialog(
+            onDismissRequest = { detailsDate = null },
+            title = { Text("Etapas de ${day.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (steps.isEmpty()) Text("Nenhuma etapa neste dia.")
+                    steps.forEach { step ->
+                        Text(step.stepTitle, style = MaterialTheme.typography.titleMedium)
+                        Text("${step.stepType.displayName} · ${step.status.label}", style = MaterialTheme.typography.bodyMedium)
+                        step.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        if (step.status == HaircareOccurrenceStatus.PENDING || step.status == HaircareOccurrenceStatus.RESCHEDULED) {
+                            TextButton(onClick = { onRecordExecution(step.id); detailsDate = null }) { Text("Registrar execução") }
+                            TextButton(onClick = { detailsDate = null; onReschedule(step) }) { Text("Reagendar") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { detailsDate = null }) { Text("Fechar") } },
+        )
     }
 }
 

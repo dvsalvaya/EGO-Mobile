@@ -88,7 +88,7 @@ class EmptyStateScreensTest {
         composeRule.onNodeWithText("Nenhum hábito cadastrado").assertIsDisplayed()
         composeRule.onNodeWithText("Crie um hábito para começar a acompanhar sua rotina.").assertIsDisplayed()
         composeRule.onNodeWithText("Adicionar hábito").performClick()
-        composeRule.onAllNodesWithText("Novo hábito").assertCountEquals(2)
+        composeRule.onNodeWithText("Novo hábito").assertIsDisplayed()
     }
 
     @Test
@@ -187,13 +187,11 @@ class EmptyStateScreensTest {
 
         composeRule.waitUntil(5_000) { !viewModel.uiState.value.isLoading }
         composeRule.onNodeWithTag("workout_overview")
-            .performScrollToNode(hasText("Nenhum treino concluído ainda"))
-        composeRule.onNodeWithText("Nenhum treino concluído ainda", substring = false)
+            .performScrollToNode(hasText("Seus treinos aparecerão aqui."))
+        composeRule.onNodeWithText("Seus treinos aparecerão aqui.", substring = false)
             .assertIsDisplayed()
-        composeRule.onNodeWithText("Começar primeiro treino").performClick()
-        composeRule.onNodeWithTag("workout_overview")
-            .performScrollToNode(hasText("Iniciar Treino"))
-        composeRule.onNodeWithText("Iniciar Treino").assertIsDisplayed()
+        composeRule.onNodeWithText("Seus treinos aparecerão aqui.").performClick()
+        composeRule.onNodeWithText("Novo Treino").assertIsDisplayed()
     }
 
     @Test

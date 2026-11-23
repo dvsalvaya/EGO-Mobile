@@ -5,10 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
-/**
- * Mapeamento dos tokens monocromáticos escuros para o ColorScheme do Material 3.
- * Conforme especificado em docs/specs/fase-9-ui-ux-identidade-visual/spec.md (Seção 6.1).
- */
 fun egoDarkColorScheme(): ColorScheme = darkColorScheme(
     primary = EgoColors.primary,
     onPrimary = EgoColors.onPrimary,
@@ -32,14 +28,14 @@ fun egoDarkColorScheme(): ColorScheme = darkColorScheme(
     surfaceContainer = EgoColors.surfaceContainer,
     surfaceContainerLowest = EgoColors.background,
     surfaceContainerLow = EgoColors.surface,
-    surfaceContainerHigh = EgoColors.surfaceVariant,
+    surfaceContainerHigh = EgoColors.inputSurface,
     surfaceContainerHighest = EgoColors.surfaceVariant,
     surfaceDim = EgoColors.surface,
-    surfaceBright = EgoColors.primaryContainer,
+    surfaceBright = EgoColors.surfaceVariant,
     inverseSurface = EgoColors.onSurface,
     inverseOnSurface = EgoColors.surface,
     outline = EgoColors.outline,
-    outlineVariant = EgoColors.surfaceVariant,
+    outlineVariant = EgoColors.border,
     error = EgoColors.error,
     onError = EgoColors.onPrimary,
     errorContainer = EgoColors.errorContainer,

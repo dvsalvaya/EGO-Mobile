@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -32,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.ego.mobile.feature.routines.RoutineCard
 import com.ego.mobile.domain.model.WorkoutTemplate
 import com.ego.mobile.domain.model.WorkoutTemplateExercise
 import com.ego.mobile.domain.usecase.GetWorkoutStatisticsUseCase
@@ -57,10 +57,12 @@ fun WorkoutTemplatesSection(
             TextButton(onClick = { editing = WorkoutTemplate(name = "Novo modelo") }) { Text("Criar modelo") }
         })
         if (templates.isEmpty()) {
-            Text("Nenhum modelo salvo. Crie um modelo para iniciar com seus exercícios.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RoutineCard {
+                Text("Nenhum modelo salvo. Crie um para começar mais rápido.", Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         } else templates.forEach { template ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            RoutineCard {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(template.name, style = MaterialTheme.typography.titleMedium)
                     Text(template.orderedExercises.joinToString(" • ") { "${it.name} · ${it.setsCount} séries" },
@@ -142,7 +144,7 @@ private fun TemplateEditorDialog(template: WorkoutTemplate, onDismiss: () -> Uni
                 TextButton(onClick = {
                     val count = sets.toIntOrNull()
                     val load = weight.replace(',', '.').toDoubleOrNull()
-                    if (exerciseName.isBlank() || count == null || count <= 0 || (weight.isNotBlank() && (load == null || load < 0))) {
+                    if (exerciseName.isBlank() || count == null || count <= 0 || (weight.isNotBlank() && (load == null || !load.isFinite() || load < 0))) {
                         error = "Informe exercício, séries válidas e carga válida."
                     } else {
                         exercises.add(WorkoutTemplateExercise(name = exerciseName.trim(), orderIndex = exercises.size,
@@ -165,7 +167,7 @@ private fun TemplateEditorDialog(template: WorkoutTemplate, onDismiss: () -> Uni
 fun WorkoutStatisticsSection(stats: GetWorkoutStatisticsUseCase.Statistics) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeader(title = "Estatísticas")
-        Card(Modifier.fillMaxWidth()) {
+        RoutineCard {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 val count = stats.totalCompletedWorkouts
                 Text("$count ${if (count == 1) "treino concluído" else "treinos concluídos"}", style = MaterialTheme.typography.titleMedium)
@@ -174,7 +176,7 @@ fun WorkoutStatisticsSection(stats: GetWorkoutStatisticsUseCase.Statistics) {
             }
         }
         stats.exerciseLoads.forEach { exercise ->
-            Card(Modifier.fillMaxWidth()) {
+            RoutineCard {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                     Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
                     if (exercise.points.isEmpty()) {

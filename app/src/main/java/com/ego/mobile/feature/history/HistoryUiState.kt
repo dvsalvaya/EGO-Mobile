@@ -8,6 +8,7 @@ data class HistoryUiState(
     val selectedFilter: ActivityType? = null,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
+    val workoutMinutesByEnd: Map<Long, Long> = emptyMap(),
 ) {
     val visibleItems: List<HistoryItem>
         get() = items.filter { selectedFilter == null || it.type == selectedFilter }

@@ -20,6 +20,7 @@ import com.ego.mobile.domain.model.WorkoutExercise
 import com.ego.mobile.domain.model.WorkoutSession
 import com.ego.mobile.domain.model.WorkoutSessionStatus
 import com.ego.mobile.feature.common.EmptyState
+import com.ego.mobile.feature.routines.RoutineCard
 import com.ego.mobile.domain.model.SetChange
 import com.ego.mobile.domain.model.WorkoutSet
 import com.ego.mobile.domain.model.initialReps
@@ -139,7 +140,7 @@ private fun ExerciseItem(exercise: WorkoutExercise, onChange: (Long, SetChange) 
     var expanded by rememberSaveable(exercise.id) { mutableStateOf(initiallyExpanded) }
     var options by remember { mutableStateOf(false) }
     var remove by remember { mutableStateOf<WorkoutSet?>(null) }
-    Card(shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    RoutineCard {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { expanded = !expanded },

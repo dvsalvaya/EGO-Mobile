@@ -12,24 +12,24 @@ import com.ego.mobile.domain.model.HabitFrequency
 import com.ego.mobile.domain.model.HabitStatus
 import com.ego.mobile.domain.model.HabitProgress
 import com.ego.mobile.domain.repository.HabitRepository
-import com.ego.mobile.domain.usecase.observeHabitOccurrenceSnapshot
+import com.ego.mobile.domain.usecase.habitDates
+import com.ego.mobile.domain.model.habitZone
 import com.ego.mobile.domain.usecase.UpdateHabitFrequencyUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.ZoneId
 
 class HabitsViewModel(
     private val repository: HabitRepository,
-    private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("America/Sao_Paulo")) },
+    private val today: () -> LocalDate = { LocalDate.now(habitZone) },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HabitsUiState(isLoading = true))
@@ -38,26 +38,23 @@ class HabitsViewModel(
     private val updateHabitFrequencyUseCase = UpdateHabitFrequencyUseCase()
 
     init {
-        repository.observeHabitOccurrenceSnapshot()
+        repository.observeHabitCalendars().combine(habitDates()) { calendars, _ ->
+            val date = today()
+            val visible = calendars.filter { it.habit.status != HabitStatus.ARCHIVED }
+            val habits = visible.map { it.habit }.sortedByDescending { it.updatedAt }
+            HabitsUiState(
+                activeHabits = habits.filter { it.status == HabitStatus.ACTIVE },
+                pausedHabits = habits.filter { it.status == HabitStatus.PAUSED },
+                progressByHabitId = visible.associate { calendar ->
+                    calendar.habit.id to HabitProgress.calculate(calendar.habit, calendar.occurrences, date)
+                },
+                weeksByHabitId = visible.associate { it.habit.id to it.weekThrough(date) },
+                isLoading = false,
+                errorMessage = null,
+            )
+        }
             .onStart { _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null) }
-            .onEach { snapshot ->
-                val habits = snapshot.habits
-                val active = habits.filter { it.status == HabitStatus.ACTIVE }
-                val paused = habits.filter { it.status == HabitStatus.PAUSED }
-                _uiState.value = HabitsUiState(
-                    activeHabits = active.sortedByDescending { it.updatedAt },
-                    pausedHabits = paused.sortedByDescending { it.updatedAt },
-                    progressByHabitId = habits.associate { habit ->
-                        habit.id to HabitProgress.calculate(
-                            habit,
-                            snapshot.occurrencesByHabit[habit.id].orEmpty(),
-                            today(),
-                        )
-                    },
-                    isLoading = false,
-                    errorMessage = null,
-                )
-            }
+            .onEach { _uiState.value = it }
             .catch { throwable ->
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
@@ -110,12 +107,12 @@ class HabitsViewModel(
             }.onSuccess { updated ->
                 runCatching { repository.updateHabit(updated) }.onFailure { error ->
                     _uiState.value = _uiState.value.copy(
-                        errorMessage = error.message ?: "Nao foi possivel atualizar o habito.",
+                        errorMessage = error.message ?: "Não foi possível atualizar o hábito.",
                     )
                 }
             }.onFailure { error ->
                 _uiState.value = _uiState.value.copy(
-                    errorMessage = error.message ?: "Verifique os dados do habito.",
+                    errorMessage = error.message ?: "Verifique os dados do hábito.",
                 )
             }
         }
