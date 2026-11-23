@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EGO</string>
+    <string name="widget_hoje_name">Hoje</string>
+    <string name="widget_hoje_description">Resumo e próxima atividade do dia</string>
+    <string name="widget_checklist_name">Checklist</string>
+    <string name="widget_checklist_description">Lista rolável das atividades de hoje</string>
+</resources>

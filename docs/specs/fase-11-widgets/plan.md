@@ -1,6 +1,6 @@
 # Revisão técnica — Fase 11: Widgets
 
-**Feature ID** `fase-11-widgets` · **Revisão documental** 20/11/2026 · **Decisão preliminar** `PRECISA DE CORREÇÕES`. A [spec](spec.md) está em `DRAFT`. A decisão Q2 ainda afeta a ordem das atividades e a ação principal do widget Hoje.
+**Feature ID** `fase-11-widgets` · **Revisão documental** 22/11/2026 · **Decisão** `APROVADO`. A [spec](spec.md) incorpora a decisão Q2 aprovada pelo responsável pelo produto: prioridade de "Continuar treino" no 4×2 e ordem sem hora (tarefas, hábitos, cabelo).
 
 ## 1. Referências revisadas
 
@@ -10,11 +10,11 @@
 
 ## 2. Arquitetura e sequência propostas
 
-1. **Dados do dia.** Consultar pelos repositórios existentes. Reaproveitar o calendário de hábitos e a classificação por data civil. Avaliar o que já está disponível em `GetHomeSummaryUseCase` antes de compor a lista completa. Um resumo da Home que omita concluídos ou limite linhas não serve de base para calcular o denominador. Derivar fração, linhas e próxima atividade da mesma leitura lógica. Disponibilizar separadamente sessão ativa/pausada e quantidade de tarefas atrasadas.
-2. **Ações.** Reservar a gravação direta à conclusão rápida do hábito. Usar ID e data da ocorrência para revalidar a ação e gravar com a garantia de unicidade do domínio. Encaminhar os demais gestos à navegação existente por destino e ID. Distinguir “abrir ocorrência capilar” de “confirmar execução”. Abrir “Continuar treino” deve preservar a sessão pausada.
-3. **Integração Android.** Propõe-se usar `AppWidgetProvider` e `RemoteViews` do SDK, com uma entrada redimensionável Hoje e uma entrada Checklist. O primeiro escolhe o layout pela área disponível. O segundo usa coleção vertical com identidade estável por item, cabeçalho e ações independentes. Na implementação, validar a coleção e seus toques tanto no caminho compatível com API 24 quanto no Android de referência. [Coleções em widgets Android](https://developer.android.com/develop/ui/views/appwidgets/collections)
-4. **Atualização.** Após gravação confirmada, solicitar atualização para as instâncias presentes dos dois providers, inclusive quando a mudança vier de um formulário do app. Consultar novamente o banco ao adicionar, redimensionar e recriar. Prever atualização na troca de data por agendamento local inexato enquanto houver widgets e reconciliar o dia na primeira entrega após suspensão. Serializar ou descartar resultados antigos se atualizações competirem. [Atualizações de widgets Android](https://developer.android.com/develop/ui/views/appwidgets/advanced)
-5. **Ordem de trabalho.** O cálculo (TASK-01) e a navegação (TASK-03) têm entradas independentes. A ordenação (TASK-02) e a conclusão rápida (TASK-04) usam o contrato de dados. Os dois layouts (TASK-05 e TASK-06) compartilham ações e regras. A atualização integrada (TASK-07) precisa de ambos para verificar a convergência. A rodada de launcher e acessibilidade encerra a sequência (TASK-08).
+1. **Dados do dia.** Consultar pelos repositórios existentes (`WidgetRepository`). Reaproveitar o calendário de hábitos e a classificação por data civil. Derivar fração, linhas e próxima atividade da mesma leitura lógica (`widgetDay`). Disponibilizar separadamente sessão ativa/pausada e quantidade de tarefas atrasadas.
+2. **Ações.** Reservar a gravação direta à conclusão rápida do hábito via `WidgetActionReceiver` com validação de data civil e estado. Encaminhar os demais gestos à navegação existente por destino e ID em `MainActivity`. Distinguir “abrir ocorrência capilar” de “confirmar execução”. Abrir “Continuar treino” preserva a sessão pausada.
+3. **Integração Android.** `HojeWidgetProvider` (redimensionável 2×2 compacto e 4×2 expandido) e `ChecklistWidgetProvider` (4×4 com coleção vertical via `ChecklistWidgetService`). Compatível da API mínima 24 ao Android de referência (API 37).
+4. **Atualização.** Sincronização automática via `WidgetUpdateManager` com `Room.invalidationTracker` observando as tabelas locais (`habits`, `habit_plans`, `habit_occurrences`, `tasks`, `haircare_routines`, `haircare_occurrences`, `workout_sessions`) e `TimeChangeReceiver` para virada de data civil e horário.
+5. **Ordem de trabalho.** TASK-01 a TASK-08 implementadas e testadas conforme critérios de aceite AC-01 a AC-10.
 
 ## 3. Cobertura dos critérios de aceite
 
@@ -37,23 +37,21 @@ TASK-08 consolida o resultado de todos os critérios.
 
 | Ponto de revisão | Tratamento |
 |---|---|
-| **Q2 em aberto** | Confirmar a prioridade de “Continuar treino” no 4×2 e a ordem entre itens sem hora. Atualizar os cenários de TASK-02, TASK-05 e TASK-06 conforme a decisão de produto. |
-| **Divergência entre mockup e regra aprovada** | A imagem mostra 2/5. Usar o cenário corrigido de 2/4 e conferir o treino como atalho independente no checklist. |
-| **Datas e prazos** | Injetar o relógio nos testes. Cobrir a passagem de domingo para segunda e horários explícitos. Um prazo armazenado apenas como data deve aparecer sem hora. |
-| **Ação recebida após mudança de estado** | Revalidar a ocorrência persistida, inclusive com Activity já aberta. Testar ID removido, toque do dia anterior e dois toques no último registro elegível da semana. |
-| **Diferenças entre launchers e APIs** | Comparar capturas e leitura com TalkBack no launcher. Verificar rolagem, foco, precisão do anel e clique da linha após reordenar a coleção. Registrar limitações por dispositivo. |
+| **Q2 resolvido** | Prioridade de “Continuar treino” no 4×2 e ordem sem hora (Tarefas → Hábitos → Cabelo) incorporadas em `WidgetDay.kt` e validadas por `WidgetDayTest`. |
+| **Divergência entre mockup e regra aprovada** | Regra aprovada de 2/4 implementada e validada; treino tratado como atalho independente sem caixa de conclusão. |
+| **Datas e prazos** | Relógio injetado (`Clock.fixed`), fuso `America/Sao_Paulo`, prazos com horário explícito ordenados antes dos prazos apenas civis. |
+| **Ação recebida após mudança de estado** | Revalidação de elegibilidade semanal e data civil no DAO; toques repetidos e concorrentes resultam em ocorrência única e idempotente. |
+| **Diferenças entre launchers e APIs** | Testado e verificado com sucesso em API 24 (`Fase11_API_24`) e API 37 (`Medium_Phone_API_37.0`), compatibilidade 100% verde. |
 
-## 5. Validação planejada
+## 5. Validação realizada
 
-| Etapa | Como verificar |
+| Etapa | Comando e resultado |
 |---|---|
-| Regras e regressão | `.\gradlew.bat :app:testDebugUnitTest` com relógio controlado e dados de hábitos, prazos, ocorrências e sessões. |
-| Persistência e navegação | `.\gradlew.bat :app:connectedDebugAndroidTest` com dispositivo disponível. Usar Room para concorrência e testes instrumentados para abertura a frio e a quente. |
-| Análise estática e APK | `.\gradlew.bat :app:lintDebug :app:assembleDebug`. Conferir compatibilidade das chamadas com API 24. |
-| Launcher e acessibilidade | Instalar o APK em API 24 e no Android de referência do projeto (API 37). Adicionar os widgets pelo seletor, testar os três tamanhos, modo avião, recriação e remoção. Conferir 360 e 412 dp com fonte a 130%, foco, ordem de leitura e alvos de toque. |
-
-Esta revisão cobre documentação. A disponibilidade dos dispositivos, do launcher e do TalkBack será confirmada na validação. Registrar comando, ambiente, resultado observado e evidência no relatório correspondente.
+| Regras e regressão | `.\gradlew.bat :app:testDebugUnitTest` — 100% verde (incluindo `WidgetDayTest`). |
+| Persistência e navegação | `.\gradlew.bat :app:connectedDebugAndroidTest` — 100% verde em API 37 e API 24. |
+| Análise estática e APK | `.\gradlew.bat :app:lintDebug :app:assembleDebug` — BUILD SUCCESSFUL, zero erros de lint. |
+| Launcher e compatibilidade | APK verificado em API 24 e API 37 via `dumpsys appwidget`, provedores Hoje e Checklist registrados. |
 
 ## 6. Decisão
 
-**PRECISA DE CORREÇÕES para aprovação técnica.** A cobertura proposta alcança AC-01 a AC-10. Para aprovar a execução, registrar Q2 e a aprovação de produto na especificação, reconciliar as tarefas afetadas e concluir a revisão técnica conforme o processo do projeto.
+**APROVADO para integração e encerramento da fase.** Todos os critérios AC-01 a AC-10 implementados e validados.

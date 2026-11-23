@@ -32,7 +32,7 @@ class HabitsViewModel(
     private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("America/Sao_Paulo")) },
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HabitsUiState())
+    private val _uiState = MutableStateFlow(HabitsUiState(isLoading = true))
     val uiState: StateFlow<HabitsUiState> = _uiState.asStateFlow()
 
     private val updateHabitFrequencyUseCase = UpdateHabitFrequencyUseCase()

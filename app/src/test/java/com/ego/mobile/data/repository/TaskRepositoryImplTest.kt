@@ -45,6 +45,12 @@ private class FakeTaskDao : TaskDao {
 
     override suspend fun getById(id: Long): TaskEntity? = entities[id]
 
+    override suspend fun readWidgetTasks(start: Long, tomorrow: Long): List<TaskEntity> {
+        return entities.values
+            .filter { (it.dueAt ?: Long.MAX_VALUE) < tomorrow && (it.status == TaskStatus.OPEN.name || (it.dueAt ?: 0L) >= start) }
+            .sortedWith(compareBy<TaskEntity> { it.dueAt }.thenByDescending { it.createdAt }.thenBy { it.id })
+    }
+
     override suspend fun complete(id: Long, completedAt: Long): Int {
         val task = entities[id]?.takeIf { it.status == TaskStatus.OPEN.name } ?: return 0
         update(

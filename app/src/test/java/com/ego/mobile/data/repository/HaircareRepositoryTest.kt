@@ -173,6 +173,13 @@ private class FakeHaircareDao : HaircareDao {
 
     override suspend fun getRoutineById(routineId: Long): HaircareRoutineEntity? = routines[routineId]
 
+    override suspend fun readDay(date: String): List<HaircareOccurrenceEntity> {
+        val maxRoutineId = routines.keys.maxOrNull() ?: return emptyList()
+        return occurrences.values
+            .filter { it.routineId == maxRoutineId && it.scheduledDate == date }
+            .sortedWith(compareBy({ it.orderIndex }, { it.id }))
+    }
+
     override suspend fun insertOccurrence(occurrence: HaircareOccurrenceEntity): Long {
         val id = if (occurrence.id == 0L) nextOccurrenceId++ else occurrence.id
         occurrences[id] = occurrence.copy(id = id)

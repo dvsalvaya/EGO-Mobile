@@ -9,13 +9,13 @@ import com.ego.mobile.app.navigation.AppNavigation
 import com.ego.mobile.core.ui.theme.EgoTheme
 
 @Composable
-fun EgoApp() {
+fun EgoApp(request: com.ego.mobile.widget.WidgetRequest? = null, consumed: () -> Unit = {}) {
     EgoTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            AppNavigation()
+            AppNavigation(request = request, consumed = consumed)
         }
     }
 }

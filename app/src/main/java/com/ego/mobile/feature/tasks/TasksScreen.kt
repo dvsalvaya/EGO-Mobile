@@ -22,6 +22,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.ego.mobile.widget.WidgetRequest
+import com.ego.mobile.widget.WidgetRoute
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,6 +50,7 @@ import java.time.ZoneId
 @Composable
 fun TasksScreen(
     viewModel: TasksViewModel = rememberTasksViewModel(),
+    request: WidgetRequest? = null, consumed: () -> Unit = {},
 ) {
     val uiState by viewModel.tasksUiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -56,6 +59,20 @@ fun TasksScreen(
     var taskToReschedule by remember { mutableStateOf<Task?>(null) }
     var taskToDelete by remember { mutableStateOf<Task?>(null) }
     var taskDetails by remember { mutableStateOf<Task?>(null) }
+
+    LaunchedEffect(request, uiState.isLoading) {
+        if (request != null && !uiState.isLoading) {
+            taskToDelete = null
+            taskToReschedule = null
+            editingTask = null
+            showForm = request.route == WidgetRoute.NEW_TASK
+            taskDetails = (uiState.openTasks + uiState.completedTasks).find { it.id == request.id &&
+                request.date == LocalDate.now(com.ego.mobile.domain.model.habitZone) &&
+                it.dueAt?.let { due -> java.time.Instant.ofEpochMilli(due).atZone(com.ego.mobile.domain.model.habitZone).toLocalDate() } == request.date }
+            if (request.route == WidgetRoute.OVERDUE) viewModel.setShowCompletedTasks(false)
+            consumed()
+        }
+    }
 
     LaunchedEffect(viewModel, snackbarHostState) {
         viewModel.events.collectLatest { event ->

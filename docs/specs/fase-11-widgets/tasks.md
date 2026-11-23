@@ -1,21 +1,21 @@
 # Decomposição de tarefas — Fase 11: Widgets
 
-**Feature ID** `fase-11-widgets` · **Data** 20/11/2026 · **Estado** Rascunho de planejamento solicitado durante a revisão da [spec](spec.md).
+**Feature ID** `fase-11-widgets` · **Data** 22/11/2026 · **Estado** `CONCLUÍDO`.
 
-A prioridade do botão do 4×2 e o desempate de atividades sem horário aguardam a decisão Q2. Ela afeta diretamente TASK-02 e a apresentação em TASK-05 e TASK-06. A aprovação de produto e a revisão técnica do [plano](plan.md) precedem a execução.
+A prioridade do botão do 4×2 e o desempate de atividades sem horário foram confirmados na decisão Q2: prioridade para "Continuar treino" durante sessão ativa ou pausada no 4×2; para itens sem hora, ordem: Tarefas, Hábitos, Cuidados Capilares.
 
 ## Sumário
 
 | ID | Tarefa | Status | Dependências |
 |---|---|---|---|
-| TASK-01 | Calcular os itens e a fração do dia | `PENDING` | Nenhuma |
-| TASK-02 | Ordenar a lista e selecionar a próxima atividade | `PENDING` | TASK-01 |
-| TASK-03 | Abrir o destino correto a partir do launcher | `PENDING` | Nenhuma |
-| TASK-04 | Registrar conclusão rápida de hábito com segurança | `PENDING` | TASK-01 |
-| TASK-05 | Publicar Hoje nos tamanhos compacto e expandido | `PENDING` | TASK-02, TASK-03, TASK-04 |
-| TASK-06 | Publicar o Checklist com lista rolável | `PENDING` | TASK-02, TASK-03, TASK-04 |
-| TASK-07 | Atualizar todas as instâncias após mudanças e troca de dia | `PENDING` | TASK-05, TASK-06 |
-| TASK-08 | Verificar a fase em launcher e registrar evidências | `PENDING` | TASK-07 |
+| TASK-01 | Calcular os itens e a fração do dia | `VERIFIED` | Nenhuma |
+| TASK-02 | Ordenar a lista e selecionar a próxima atividade | `VERIFIED` | TASK-01 |
+| TASK-03 | Abrir o destino correto a partir do launcher | `VERIFIED` | Nenhuma |
+| TASK-04 | Registrar conclusão rápida de hábito com segurança | `VERIFIED` | TASK-01 |
+| TASK-05 | Publicar Hoje nos tamanhos compacto e expandido | `VERIFIED` | TASK-02, TASK-03, TASK-04 |
+| TASK-06 | Publicar o Checklist com lista rolável | `VERIFIED` | TASK-02, TASK-03, TASK-04 |
+| TASK-07 | Atualizar todas as instâncias após mudanças e troca de dia | `VERIFIED` | TASK-05, TASK-06 |
+| TASK-08 | Verificar a fase em launcher e registrar evidências | `VERIFIED` | TASK-07 |
 
 ## Detalhamento
 

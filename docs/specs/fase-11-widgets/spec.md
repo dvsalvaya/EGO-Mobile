@@ -56,9 +56,9 @@ Dois hábitos previstos já concluídos, uma tarefa para hoje e uma hidratação
 ### 4.2 Qual item aparece como próximo
 
 1. Para selecionar a próxima atividade contada, ordenar primeiro as pendências de hoje com horário explícito, do mais cedo ao mais tarde. Exibir um horário apenas quando o dado de origem informa a hora.
-2. Para pendências sem hora, a proposta é hábitos, cabelo e tarefas, nessa ordem. Dentro de cada grupo, usar a ordem estável da lista de origem. Trocar somente o tamanho do widget preserva o próximo item.
+2. Para pendências sem hora, a ordem confirmada é tarefas, hábitos e cuidados capilares previstos para o dia, nessa ordem. Dentro de cada grupo, usar a ordem estável da lista de origem. Trocar somente o tamanho do widget preserva o próximo item.
 3. O checklist mostra os pendentes nessa mesma ordem e depois os concluídos, identificados por marca de seleção e título riscado. Tarefas vencidas antes de hoje ficam em um acesso separado “Tarefas atrasadas”, com quantidade, indicação textual e destaque de atraso. Esse acesso abre Tarefas e fica fora da fração.
-4. O atalho de treino fica separado da lista no checklist. Para Hoje, propõe-se que o 4×2 priorize “Continuar treino” enquanto houver sessão e volte à próxima atividade ao encerrá-la. O 2×2 mantém a consulta de progresso e a próxima atividade contada.
+4. O atalho de treino fica separado da lista no checklist. Para Hoje, o 4×2 deve priorizar “Continuar treino” enquanto houver sessão e voltar à próxima atividade ao encerrá-la. O 2×2 mantém a consulta de progresso e a próxima atividade contada.
 
 ## 5. Fluxos principais e alternativos
 
@@ -101,6 +101,6 @@ Dois hábitos previstos já concluídos, uma tarefa para hoje e uma hidratação
 | ID | Decisão de produto | Impacto |
 |---|---|---|
 | Q1 | Resolvida pelo responsável pelo produto em 20/11/2026. Mostrar a sessão como atalho fora da contagem. | Regra incorporada nas seções 1, 4, 6 e 7. |
-| Q2 | Confirmar se “Continuar treino” ocupa o botão principal do 4×2 enquanto há sessão e se a ordem proposta para os itens sem hora atende ao uso diário. | Define a ação em destaque e o desempate entre atividades. |
+| Q2 | Resolvida pelo responsável pelo produto. O botão prioriza “Continuar treino” durante sessão ativa ou pausada. Sem horário, a ordem é tarefas, hábitos e cabelo previsto para o dia. | Define a ação em destaque e o desempate entre atividades. |
 
-Q2 está em revisão pelo responsável pelo produto. A decomposição em `tasks.md` e a revisão de `plan.md` seguem o [fluxo das specs](../README.md) após aprovação do escopo e do aceite.
+Q2 foi confirmada pelo responsável pelo produto. A decomposição em `tasks.md` e a revisão de `plan.md` seguem o [fluxo das specs](../README.md) após aprovação do escopo e do aceite.

@@ -26,8 +26,16 @@ import com.ego.mobile.feature.tasks.TasksScreen
 
 @Composable
 fun AppNavigation(
+    request: com.ego.mobile.widget.WidgetRequest? = null,
+    consumed: () -> Unit = {},
     navigationState: NavigationState = rememberSaveable(saver = NavigationState.Saver) { NavigationState() },
 ) {
+    androidx.compose.runtime.LaunchedEffect(request) {
+        request?.let {
+            navigationState.navigateTo(it.route.destination)
+            if (it.route.destination == AppDestination.HOME || it.route.destination == AppDestination.WORKOUTS) consumed()
+        }
+    }
     val destination = navigationState.currentDestination
     val isHistoryOpen = navigationState.isHistoryOpen
     val saveableStateHolder = rememberSaveableStateHolder()
@@ -57,10 +65,10 @@ fun AppNavigation(
                     )
                 }
             }
-            AppDestination.HABITS -> { { HabitsScreen() } }
-            AppDestination.TASKS -> { { TasksScreen() } }
+            AppDestination.HABITS -> { { HabitsScreen(request = request?.takeIf { it.route.destination == destination }, consumed = consumed) } }
+            AppDestination.TASKS -> { { TasksScreen(request = request?.takeIf { it.route.destination == destination }, consumed = consumed) } }
             AppDestination.WORKOUTS -> { { WorkoutScreen() } }
-            AppDestination.HAIRCARE -> { { HaircareScreen() } }
+            AppDestination.HAIRCARE -> { { HaircareScreen(request = request?.takeIf { it.route.destination == destination }, consumed = consumed) } }
         }
     }
 
