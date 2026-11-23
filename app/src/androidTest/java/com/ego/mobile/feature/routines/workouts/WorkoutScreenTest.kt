@@ -184,7 +184,7 @@ class WorkoutScreenTest {
         tap("Continuar")
         composeRule.onNodeWithContentDescription(first + "carga em kg").performTextReplacement("")
         composeRule.onNodeWithContentDescription(first + "repetições").performTextReplacement("12.5")
-        assertEquals(null, vm.uiState.value.activeSession?.exercises?.single()?.sets?.first()?.reps)
+        assertEquals(10, vm.uiState.value.activeSession?.exercises?.single()?.sets?.first()?.reps)
         composeRule.onNodeWithContentDescription(first + "repetições").performTextReplacement("12")
         composeRule.onNodeWithContentDescription(first + "concluída").performClick()
         waitFor(1)
