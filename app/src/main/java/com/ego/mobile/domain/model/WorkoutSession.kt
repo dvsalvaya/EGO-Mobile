@@ -46,7 +46,7 @@ data class WorkoutSession(
     }
 
     fun durationMillis(now: Long = System.currentTimeMillis()): Long {
-        val endTime = endedAt ?: now
+        val endTime = endedAt ?: if (status == WorkoutSessionStatus.PAUSED) pausedAt ?: now else now
         val currentPause = if (status == WorkoutSessionStatus.PAUSED) maxOf(0L, endTime - (pausedAt ?: endTime)) else 0L
         return maxOf(0L, endTime - startedAt - pausedDurationMillis - currentPause)
     }

@@ -27,7 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-class FakeWorkoutRepository : WorkoutRepository {
+class FakeWorkoutRepository : WorkoutRepository by com.ego.mobile.data.repository.WorkoutRepositoryImpl(com.ego.mobile.data.local.dao.FakeWorkoutDao()) {
     private val activeSessionFlow = MutableStateFlow<WorkoutSession?>(null)
     private val completedSessionsFlow = MutableStateFlow<List<WorkoutSession>>(emptyList())
     private var nextExerciseId = 1L
@@ -126,6 +126,28 @@ class WorkoutViewModelTest {
     fun tearDown() {
         viewModelStore.clear()
         Dispatchers.resetMain()
+    }
+
+    @Test fun failedSetWriteIsRetriedBeforeNextCommand() = runTest(testDispatcher) {
+        val calls = mutableListOf<Long>()
+        val storage = object : WorkoutRepository by repository {
+            override suspend fun changeSet(id: Long, change: com.ego.mobile.domain.model.SetChange): Result<Unit> {
+                calls.add(id)
+                return if (calls.size == 1) Result.failure(IllegalStateException("disco")) else Result.success(Unit)
+            }
+        }
+        val vm = WorkoutViewModel(storage).also { viewModelStore.put("retry", it) }
+        vm.changeSet(1, com.ego.mobile.domain.model.SetChange.Weight(12.5))
+        vm.changeSet(2, com.ego.mobile.domain.model.SetChange.Repetitions(8))
+        runCurrent()
+        assertTrue(vm.pendingRetry.value)
+        assertNotNull(vm.uiState.value.errorMessage)
+        assertEquals(listOf(1L), calls)
+        vm.retryWrite()
+        runCurrent()
+        assertFalse(vm.pendingRetry.value)
+        assertEquals(listOf(1L, 1L, 2L), calls)
+        viewModelStore.clear()
     }
 
     private fun createViewModel() = WorkoutViewModel(repository, clock = { currentTime }).also {

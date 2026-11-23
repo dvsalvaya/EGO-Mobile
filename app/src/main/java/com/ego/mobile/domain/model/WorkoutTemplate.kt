@@ -32,6 +32,6 @@ data class WorkoutTemplateExercise(
         require(name.trim().length <= 80) { "Template exercise name must not exceed 80 characters" }
         require(orderIndex >= 0) { "Template exercise orderIndex must not be negative" }
         require(setsCount > 0) { "Template exercise sets count must be greater than zero" }
-        require(weightKg == null || weightKg >= 0.0) { "Template exercise weight must not be negative" }
+        require(weightKg == null || (weightKg.isFinite() && weightKg >= 0.0)) { "Template exercise weight must not be negative" }
     }
 }

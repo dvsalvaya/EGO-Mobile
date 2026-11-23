@@ -11,7 +11,6 @@ import com.ego.mobile.domain.repository.WorkoutTemplateRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -65,26 +64,16 @@ class WorkoutTemplateRepositoryImpl(
         templateId: Long,
         startedAt: Long,
     ): Result<com.ego.mobile.domain.model.WorkoutSession> = runCatching {
-        val template = getTemplate(templateId)
-            ?: throw IllegalArgumentException("Workout template $templateId not found")
-        val session = workoutRepository.startSession(template.name, startedAt).getOrThrow()
-        if (session.exercises.isNotEmpty()) {
-            return@runCatching session
+        modelDao.applyToSession {
+            workoutRepository.getActiveSessionSync()?.let { return@applyToSession it }
+            val template = getTemplate(templateId)
+                ?: throw IllegalArgumentException("Workout template $templateId not found")
+            val exercises = template.orderedExercises.map { exercise ->
+                WorkoutExercise(name = exercise.name, orderIndex = exercise.orderIndex, setsCount = exercise.setsCount,
+                    reps = exercise.reps, weightKg = exercise.weightKg, notes = exercise.notes)
+            }
+            workoutRepository.startPrescribed(template.name, startedAt, exercises).getOrThrow()
         }
-        template.orderedExercises.forEach { exercise ->
-            workoutRepository.addExercise(
-                WorkoutExercise(
-                    sessionId = session.id,
-                    name = exercise.name,
-                    orderIndex = exercise.orderIndex,
-                    setsCount = exercise.setsCount,
-                    reps = exercise.reps,
-                    weightKg = exercise.weightKg,
-                    notes = exercise.notes,
-                ),
-            ).getOrThrow()
-        }
-        workoutRepository.getSessionById(session.id).first() ?: session
     }
 
     private fun normalizedExercises(template: WorkoutTemplate) =

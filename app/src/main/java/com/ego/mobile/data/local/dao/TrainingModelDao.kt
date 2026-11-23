@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface TrainingModelDao {
 
+    @Transaction
+    suspend fun applyToSession(block: suspend () -> com.ego.mobile.domain.model.WorkoutSession) = block()
+
     @Insert
     suspend fun insertModel(model: TrainingModelEntity): Long
 

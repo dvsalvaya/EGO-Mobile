@@ -30,25 +30,14 @@ class WorkoutTemplateMigrationTest {
     }
 
     @Test
-    fun migratesFromVersionFivePreservingSessionsAndExercises() {
+    fun migratesFromVersionFiveDropsSessionDataAndSupportsTemplates() {
         createLegacyDatabase(5) { database ->
             insertLegacyData(database)
         }
 
         val migrated = openWithRoom()
 
-        migrated.query("SELECT title, status FROM workout_sessions WHERE id = 1").use { cursor ->
-            assertTrue(cursor.moveToFirst())
-            assertEquals("Treino antigo", cursor.getString(0))
-            assertEquals("COMPLETED", cursor.getString(1))
-            assertEquals(false, cursor.moveToNext())
-        }
-        migrated.query("SELECT name, weightKg FROM workout_exercises WHERE sessionId = 1").use { cursor ->
-            assertTrue(cursor.moveToFirst())
-            assertEquals("Supino", cursor.getString(0))
-            assertEquals(80.0, cursor.getDouble(1), 0.01)
-            assertEquals(false, cursor.moveToNext())
-        }
+        assertEmptySessions(migrated)
 
         migrated.execSQL(
             "INSERT INTO training_models (name, createdAt, updatedAt) VALUES ('Treino A', 1, 1)",
@@ -74,7 +63,7 @@ class WorkoutTemplateMigrationTest {
     }
 
     @Test
-    fun migratesVersionSixAndPreservesLegacySessionDurationData() {
+    fun migratesVersionSixDropsLegacySessions() {
         createLegacyDatabase(6) { database ->
             database.execSQL(
                 "INSERT INTO workout_sessions (id, title, startedAt, endedAt, status, notes) " +
@@ -83,19 +72,7 @@ class WorkoutTemplateMigrationTest {
         }
 
         val migrated = openWithRoom()
-        migrated.query(
-            "SELECT title, startedAt, endedAt, status, notes, pausedAt, pausedDurationMillis " +
-                "FROM workout_sessions WHERE id = 8",
-        ).use { cursor ->
-            assertTrue(cursor.moveToFirst())
-            assertEquals("Treino legado", cursor.getString(0))
-            assertEquals(1000L, cursor.getLong(1))
-            assertEquals(9000L, cursor.getLong(2))
-            assertEquals("COMPLETED", cursor.getString(3))
-            assertEquals("nota", cursor.getString(4))
-            assertTrue(cursor.isNull(5))
-            assertEquals(0L, cursor.getLong(6))
-        }
+        assertEmptySessions(migrated)
     }
 
     @Test
@@ -144,11 +121,62 @@ class WorkoutTemplateMigrationTest {
             assertEquals(listOf("42","2020-01-03","COMPLETED","123","livro","7","8"), (0..6).map(it::getString))
             assertEquals(false, it.moveToNext())
         }
-        migrated.query("SELECT pausedAt, pausedDurationMillis FROM workout_sessions WHERE id = 9").use {
-            assertTrue(it.moveToFirst())
-            assertEquals(1300L, it.getLong(0))
-            assertEquals(50L, it.getLong(1))
+        assertEmptySessions(migrated)
+    }
+
+    private fun assertEmptySessions(db: SupportSQLiteDatabase) {
+        listOf("workout_sessions", "workout_exercises", "workout_sets").forEach { table ->
+            db.query("SELECT COUNT(*) FROM $table").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(table, 0, it.getInt(0))
+            }
         }
+    }
+
+    @Test fun migrateEightPreservesEveryOtherTableAndStartsModel() = runBlocking {
+        val values = mapOf(
+            "habits" to "10, 'Ler', NULL, 'TIMES_PER_WEEK:3', 'ACTIVE', 1, 2",
+            "habit_plans" to "10, '2020-01-01', 'TIMES_PER_WEEK:3', 'ACTIVE'",
+            "habit_occurrences" to "42, 10, '2020-01-03', 'COMPLETED', 123, 'livro', 7, 8",
+            "tasks" to "21, 'Comprar', NULL, 77, 'PENDING', 1, 2, NULL",
+            "haircare_routines" to "31, 'Rotina', 'CUSTOM', NULL, 1, 2",
+            "haircare_occurrences" to "32, 31, 'CUSTOM', 'Hidratar', '2020-01-01', NULL, 'PENDING', NULL, 0",
+            "training_models" to "51, 'Modelo', 1, 2",
+            "training_models_exercises" to "52, 51, 'Supino', 0, 3, '8–12', 42.5, 'nota'",
+        )
+        val before = mutableMapOf<String, List<String?>>()
+        createLegacyDatabase(8) { db ->
+            values.forEach { (table, data) ->
+                db.execSQL("INSERT INTO $table VALUES ($data)")
+                db.rawQuery("SELECT * FROM $table", null).use {
+                    check(it.moveToFirst())
+                    before[table] = (0 until it.columnCount).map(it::getString)
+                }
+            }
+            listOf("IN_PROGRESS", "PAUSED", "COMPLETED", "CANCELLED").forEachIndexed { index, status ->
+                val id = index + 1
+                db.execSQL("INSERT INTO workout_sessions VALUES ($id,'Old',1,8,'$status',NULL,NULL,0)")
+                db.execSQL("INSERT INTO workout_exercises VALUES ($id,$id,'Old',0,1,'8',40,NULL)")
+            }
+        }
+        val db = openWithRoom()
+        assertEmptySessions(db)
+        db.query("PRAGMA foreign_key_check").use { assertEquals(false, it.moveToNext()) }
+        before.forEach { (table, expected) ->
+            db.query("SELECT * FROM $table").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(table, expected, (0 until it.columnCount).map(it::getString))
+                assertEquals(false, it.moveToNext())
+            }
+        }
+        val room = EgoDatabaseProvider.getDatabase(context, DATABASE_NAME)
+        val models = com.ego.mobile.data.repository.WorkoutTemplateRepositoryImpl(
+            room.trainingModelDao(), room.trainingModelExerciseDao(),
+            com.ego.mobile.data.repository.WorkoutRepositoryImpl(room.workoutDao()))
+        val exercise = models.applyTemplate(51, 1000).getOrThrow().exercises.single()
+        assertEquals("8–12", exercise.reps)
+        assertEquals(3, exercise.sets.size)
+        assertTrue(exercise.sets.all { it.reps == null && it.weightKg == 42.5 && !it.completed })
     }
 
     private fun createLegacyDatabase(version: Int, seed: (SQLiteDatabase) -> Unit) {

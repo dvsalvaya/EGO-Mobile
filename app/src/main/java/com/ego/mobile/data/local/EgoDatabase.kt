@@ -183,6 +183,17 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
     }
 }
 
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DELETE FROM workout_exercises")
+        db.execSQL("DELETE FROM workout_sessions")
+        db.execSQL("CREATE TABLE workout_sets (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+            "exerciseId INTEGER NOT NULL, position INTEGER NOT NULL, weightKg REAL, reps INTEGER, completed INTEGER NOT NULL, " +
+            "FOREIGN KEY(exerciseId) REFERENCES workout_exercises(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+        db.execSQL("CREATE UNIQUE INDEX index_workout_sets_exerciseId_position ON workout_sets(exerciseId, position)")
+    }
+}
+
 @Database(
     entities = [
         HabitEntity::class,
@@ -191,12 +202,13 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         TaskEntity::class,
         WorkoutSessionEntity::class,
         WorkoutExerciseEntity::class,
+        com.ego.mobile.data.local.entity.WorkoutSetEntity::class,
         HaircareRoutineEntity::class,
         HaircareOccurrenceEntity::class,
         TrainingModelEntity::class,
         TrainingModelExerciseEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class EgoDatabase : RoomDatabase() {
