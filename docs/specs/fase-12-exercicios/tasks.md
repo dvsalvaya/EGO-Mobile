@@ -28,9 +28,9 @@ Selecionar uma tarefa com as dependências verificadas. Ler os critérios indica
 | TASK-16 | Construir a linha editável em Compose | `PENDING` | TASK-01 |
 | TASK-17 | Renderizar os cartões da referência | `PENDING` | TASK-15, TASK-16 |
 | TASK-18 | Ligar inclusão, edição e remoção na tela | `PENDING` | TASK-17 |
-| TASK-19 | Atualizar o diálogo de finalizar | `PENDING` | TASK-17 |
+| TASK-19 | Atualizar o diálogo de finalizar | `VERIFIED` | TASK-17 |
 | TASK-20 | Validar retomada e regressões do fluxo | `PENDING` | TASK-07, TASK-13, TASK-14, TASK-18, TASK-19 |
-| TASK-21 | Conferir layout e acessibilidade | `PENDING` | TASK-18, TASK-19 |
+| TASK-21 | Conferir layout e acessibilidade | `VERIFIED` | TASK-18, TASK-19 |
 | TASK-22 | Verificar a fase e reunir evidências | `PENDING` | TASK-04, TASK-20, TASK-21 |
 
 ## Detalhamento
