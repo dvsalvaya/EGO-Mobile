@@ -60,6 +60,14 @@ class ChecklistWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int,
             summary: WidgetDay?,
         ) {
+            manager.updateAppWidget(appWidgetId, createRemoteViews(context, appWidgetId, summary))
+        }
+
+        internal fun createRemoteViews(
+            context: Context,
+            appWidgetId: Int,
+            summary: WidgetDay?,
+        ): RemoteViews {
             val pendingFlag = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val mutableFlag = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
@@ -71,9 +79,13 @@ class ChecklistWidgetProvider : AppWidgetProvider() {
             val isEmpty = summary?.isEmpty ?: true
 
             // Fração no cabeçalho
-            val fractionText = if (total == 0) "0" else "$done/$total"
+            val fractionText = if (total == 0) "—" else "$done/$total"
             views.setTextViewText(R.id.checklist_fraction, fractionText)
-            val fractionDesc = if (isEmpty) "Nada previsto para hoje" else "$done de $total concluídas hoje"
+            val fractionDesc = when {
+                summary == null -> "Resumo indisponível. Abra o EGO para atualizar."
+                isEmpty -> "Nada previsto para hoje"
+                else -> "$done de $total concluídas hoje"
+            }
             views.setContentDescription(R.id.checklist_fraction, fractionDesc)
 
             // Botão "+ Tarefa"
@@ -140,6 +152,30 @@ class ChecklistWidgetProvider : AppWidgetProvider() {
             if (isEmpty) {
                 views.setViewVisibility(R.id.checklist_empty, View.VISIBLE)
                 views.setViewVisibility(R.id.checklist_list, View.GONE)
+                if (summary == null) {
+                    views.setTextViewText(
+                        R.id.checklist_empty,
+                        "Não foi possível carregar. Toque para abrir o EGO.",
+                    )
+                    views.setContentDescription(
+                        R.id.checklist_empty,
+                        "Não foi possível carregar. Toque para abrir o EGO.",
+                    )
+                } else {
+                    views.setTextViewText(R.id.checklist_empty, "Nada previsto para hoje")
+                    views.setContentDescription(R.id.checklist_empty, "Nada previsto para hoje")
+                }
+                val openHomeIntent = WidgetActionReceiver.createOpenRouteIntent(
+                    context,
+                    WidgetRoute.HOME,
+                )
+                val openHomePending = PendingIntent.getBroadcast(
+                    context,
+                    appWidgetId * 10 + 6,
+                    openHomeIntent,
+                    pendingFlag,
+                )
+                views.setOnClickPendingIntent(R.id.checklist_empty, openHomePending)
             } else {
                 views.setViewVisibility(R.id.checklist_empty, View.GONE)
                 views.setViewVisibility(R.id.checklist_list, View.VISIBLE)
@@ -165,7 +201,7 @@ class ChecklistWidgetProvider : AppWidgetProvider() {
             )
             views.setPendingIntentTemplate(R.id.checklist_list, clickPendingTemplate)
 
-            manager.updateAppWidget(appWidgetId, views)
+            return views
         }
     }
 }
