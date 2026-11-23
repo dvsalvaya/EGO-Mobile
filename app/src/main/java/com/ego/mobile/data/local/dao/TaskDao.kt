@@ -46,6 +46,9 @@ interface TaskDao {
     )
     fun getOpenTasks(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks WHERE dueAt < :tomorrow AND (status = 'OPEN' OR dueAt >= :start) ORDER BY dueAt, createdAt DESC, id")
+    suspend fun readWidgetTasks(start: Long, tomorrow: Long): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE status = 'COMPLETED' ORDER BY completedAt DESC, updatedAt DESC")
     fun getCompletedTasks(): Flow<List<TaskEntity>>
 }

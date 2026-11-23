@@ -54,19 +54,7 @@ class HabitRepositoryImpl(
         .flowOn(ioDispatcher)
 
     override fun observeHabitCalendars(): Flow<List<HabitCalendar>> = habitDao.observeCalendars().map { records ->
-        records.map { record ->
-            HabitCalendar(
-                habit = record.habit.toDomain(),
-                plans = record.plans.map { plan ->
-                    HabitPlan(
-                        LocalDate.parse(plan.effectiveFrom),
-                        HabitFrequency.fromPersistedValue(plan.frequency),
-                        HabitStatus.valueOf(plan.status),
-                    )
-                },
-                occurrences = record.occurrences.map { it.toDomain() },
-            )
-        }
+        records.map { it.toCalendar() }
     }.flowOn(ioDispatcher)
 
     override suspend fun correctOccurrence(habitId: Long, date: LocalDate, completed: Boolean): Result<Unit> = withContext(ioDispatcher) {
@@ -84,7 +72,12 @@ class HabitRepositoryImpl(
         habitId: Long,
         dateCivil: String,
         notes: String?,
-    ): Result<Unit> = withContext(ioDispatcher) {
+    ): Result<Unit> = complete(habitId, dateCivil, notes, widgetAction = false)
+
+    suspend fun completeFromWidget(habitId: Long, date: LocalDate): Result<Unit> =
+        complete(habitId, date.toString(), null, widgetAction = true)
+
+    private suspend fun complete(habitId: Long, dateCivil: String, notes: String?, widgetAction: Boolean): Result<Unit> = withContext(ioDispatcher) {
         if (habitOccurrenceDao == null) {
             return@withContext Result.failure(IllegalStateException("Habit occurrence DAO is not configured."))
         }
@@ -118,6 +111,7 @@ class HabitRepositoryImpl(
             expectedFrequency = habit.frequency.toPersistedValue(),
             weeklyTarget = weeklyTarget,
             occurrence = occurrence.toEntity(),
+            widgetClock = clock.takeIf { widgetAction },
         )
         if (saved) Result.success(Unit) else Result.failure(IllegalStateException("Habit is not eligible for completion."))
     }
@@ -150,3 +144,16 @@ class HabitRepositoryImpl(
         ?.flowOn(ioDispatcher)
         ?: kotlinx.coroutines.flow.flowOf(emptyList())
 }
+
+internal fun com.ego.mobile.data.local.entity.HabitCalendarEntities.toCalendar(): HabitCalendar =
+    HabitCalendar(
+                habit = habit.toDomain(),
+                plans = plans.map { plan ->
+                    HabitPlan(
+                        LocalDate.parse(plan.effectiveFrom),
+                        HabitFrequency.fromPersistedValue(plan.frequency),
+                        HabitStatus.valueOf(plan.status),
+                    )
+                },
+                occurrences = occurrences.map { it.toDomain() },
+            )

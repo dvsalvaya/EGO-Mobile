@@ -56,6 +56,9 @@ interface HaircareDao {
     @Query("SELECT * FROM haircare_occurrences WHERE status = 'COMPLETED' ORDER BY executedAt DESC")
     fun observeCompletedOccurrences(): Flow<List<HaircareOccurrenceEntity>>
 
+    @Query("SELECT * FROM haircare_occurrences WHERE routineId = (SELECT MAX(id) FROM haircare_routines) AND scheduledDate = :date ORDER BY orderIndex, id")
+    suspend fun readDay(date: String): List<HaircareOccurrenceEntity>
+
     @Query("DELETE FROM haircare_routines WHERE id = :routineId")
     suspend fun deleteRoutine(routineId: Long)
 }

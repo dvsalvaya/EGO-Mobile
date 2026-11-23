@@ -26,6 +26,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.KeyboardOptions
+import com.ego.mobile.widget.WidgetRequest
+import com.ego.mobile.widget.WidgetRoute
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,12 +56,46 @@ import java.time.ZoneId
 @Composable
 fun HaircareScreen(
     viewModel: HaircareViewModel = rememberHaircareViewModel(),
+    request: WidgetRequest? = null, consumed: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var reschedulingStepId by remember { mutableStateOf<Long?>(null) }
     var reschedulingDate by remember { mutableStateOf<String?>(null) }
     var showCustomRoutineDialog by remember { mutableStateOf(false) }
+
+    var selectedId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
+    val state = uiState as? HaircareUiState.ActiveRoutine
+    val selected = state?.let { (it.upcomingSteps + it.history + listOfNotNull(it.currentStep)).find { step -> step.id == selectedId } }
+    LaunchedEffect(request, uiState is HaircareUiState.Loading) {
+        if (request != null && uiState !is HaircareUiState.Loading) {
+            reschedulingStepId = null
+            showCustomRoutineDialog = false
+            selectedId = request.id.takeIf { request.date == LocalDate.now(com.ego.mobile.domain.model.habitZone) &&
+                state?.let { s -> (s.upcomingSteps + s.history + listOfNotNull(s.currentStep)).any { it.id == request.id && it.scheduledDate == request.date.toString() } } == true }
+            consumed()
+        }
+    }
+    if (selected != null) {
+        AlertDialog(onDismissRequest = { selectedId = null }, title = { Text(selected.stepTitle) },
+            text = { Text("${selected.stepType.displayName} · ${selected.scheduledDate}") },
+            confirmButton = {
+                if (selected.status != HaircareOccurrenceStatus.COMPLETED) TextButton(onClick = {
+                    selectedId = null
+                    viewModel.recordExecution(selected.id)
+                }) { Text("Registrar execução") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { selectedId = null }) { Text("Fechar") }
+                    if (selected.status != HaircareOccurrenceStatus.COMPLETED) TextButton(onClick = {
+                        selectedId = null
+                        reschedulingStepId = selected.id
+                        reschedulingDate = selected.scheduledDate
+                    }) { Text("Reagendar") }
+                }
+            })
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->

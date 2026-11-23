@@ -47,6 +47,11 @@ class FakeHabitDao : HabitDao {
         }
     }
 
+    override suspend fun readCalendars(): List<HabitCalendarEntities> =
+        items.values.map { habit ->
+            HabitCalendarEntities(habit, plans.values.filter { it.habitId == habit.id }, occurrences.values.filter { it.habitId == habit.id })
+        }
+
     private fun emit() {
         revision.value++
         flow.value = items.values.sortedByDescending { it.createdAt }

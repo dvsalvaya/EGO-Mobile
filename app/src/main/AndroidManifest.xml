@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
+        android:name=".EgoApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="EGO"
@@ -7,12 +8,63 @@
         android:theme="@style/Theme.Ego">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Widget Hoje (2×2 compacto e 4×2 expandido) -->
+        <receiver
+            android:name=".widget.hoje.HojeWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hoje_info" />
+        </receiver>
+
+        <!-- Widget Checklist (4×4 lista rolável) -->
+        <receiver
+            android:name=".widget.checklist.ChecklistWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_checklist_info" />
+        </receiver>
+
+        <!-- Serviço de coleção remota para o Checklist -->
+        <service
+            android:name=".widget.checklist.ChecklistWidgetService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
+
+        <!-- Receptor de ações dos widgets (conclusão rápida e navegação) -->
+        <receiver
+            android:name=".widget.WidgetActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.ego.mobile.ACTION_WIDGET_CLICK" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Receptor de transição de data civil e horário -->
+        <receiver
+            android:name=".widget.TimeChangeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
 

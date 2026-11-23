@@ -27,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.ego.mobile.widget.WidgetRequest
+import com.ego.mobile.widget.WidgetRoute
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,7 +51,8 @@ import java.time.ZoneOffset
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun HabitsScreen(viewModel: HabitsViewModel = rememberHabitsViewModel()) {
+fun HabitsScreen(viewModel: HabitsViewModel = rememberHabitsViewModel(),
+    request: WidgetRequest? = null, consumed: () -> Unit = {},) {
     val uiState by viewModel.uiState.collectAsState()
     var isDialogOpen by remember { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<Habit?>(null) }
@@ -57,6 +60,17 @@ fun HabitsScreen(viewModel: HabitsViewModel = rememberHabitsViewModel()) {
     var pendingFrequencyChange by remember { mutableStateOf<PendingHabitEdit?>(null) }
     var detailHabit by remember { mutableStateOf<Habit?>(null) }
     var dateHabit by remember { mutableStateOf<Habit?>(null) }
+    androidx.compose.runtime.LaunchedEffect(request, uiState.isLoading) {
+        if (request != null && !uiState.isLoading) {
+            isDialogOpen = false
+            editingHabit = null
+            archivingHabit = null
+            dateHabit = null
+            pendingFrequencyChange = null
+            detailHabit = uiState.activeHabits.find { it.id == request.id && request.date == java.time.LocalDate.now(com.ego.mobile.domain.model.habitZone) }
+            consumed()
+        }
+    }
     val datePickerState = androidx.compose.material3.rememberDatePickerState()
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

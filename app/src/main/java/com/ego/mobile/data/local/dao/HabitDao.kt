@@ -37,6 +37,10 @@ interface HabitDao {
     @Query("SELECT * FROM habits ORDER BY id")
     fun observeCalendars(): Flow<List<HabitCalendarEntities>>
 
+    @Transaction
+    @Query("SELECT * FROM habits ORDER BY id")
+    suspend fun readCalendars(): List<HabitCalendarEntities>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putPlan(plan: HabitPlanEntity)
 
@@ -108,9 +112,18 @@ interface HabitDao {
         expectedFrequency: String,
         weeklyTarget: Int?,
         occurrence: HabitOccurrenceEntity,
+        widgetClock: java.time.Clock? = null,
     ): Boolean {
         val habit = getById(habitId) ?: return false
         if (habit.status != "ACTIVE" || habit.frequency != expectedFrequency) return false
+        if (widgetClock != null) {
+            val today = LocalDate.now(widgetClock.withZone(com.ego.mobile.domain.model.habitZone))
+            if (dateCivil != today.toString()) return false
+            val plan = planOn(habitId, dateCivil) ?: return false
+            val frequency = HabitFrequency.fromPersistedValue(plan.frequency)
+            if (plan.status != "ACTIVE" || plan.frequency != expectedFrequency || !frequency.requiresOccurrenceOn(today)) return false
+            if (frequency is HabitFrequency.TimesPerWeek && today.dayOfWeek !in frequency.preferredDays) return false
+        }
         val existing = getOccurrence(habitId, dateCivil)
         if (existing?.status == "COMPLETED") return false
         if (weeklyTarget != null && countCompletedInWeek(habitId, weekStart, weekEnd) >= weeklyTarget) return false
