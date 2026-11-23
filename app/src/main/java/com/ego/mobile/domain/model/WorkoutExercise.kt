@@ -9,13 +9,14 @@ data class WorkoutExercise(
     val reps: String? = null,
     val weightKg: Double? = null,
     val notes: String? = null,
+    val sets: List<WorkoutSet> = emptyList(),
 ) {
     init {
         require(name.isNotBlank()) { "Exercise name must not be blank" }
         require(name.length <= 80) { "Exercise name must not exceed 80 characters" }
         require(setsCount > 0) { "Exercise sets count must be greater than zero" }
         if (weightKg != null) {
-            require(weightKg >= 0.0) { "Exercise weight must not be negative" }
+            require(weightKg.isFinite() && weightKg >= 0.0) { "Exercise weight must not be negative" }
         }
     }
 }

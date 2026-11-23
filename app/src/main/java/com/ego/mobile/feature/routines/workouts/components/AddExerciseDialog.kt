@@ -3,9 +3,9 @@ package com.ego.mobile.feature.routines.workouts.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -15,8 +15,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.ego.mobile.domain.model.WorkoutExercise
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -25,23 +26,25 @@ import androidx.compose.ui.unit.dp
 fun AddExerciseDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, sets: Int, reps: String?, weight: Double?, notes: String?) -> Unit,
+    exercise: WorkoutExercise? = null,
 ) {
-    var name by remember { mutableStateOf("") }
-    var setsText by remember { mutableStateOf("3") }
-    var repsText by remember { mutableStateOf("10") }
-    var weightText by remember { mutableStateOf("") }
-    var notesText by remember { mutableStateOf("") }
+    var name by rememberSaveable(exercise?.id) { mutableStateOf(exercise?.name.orEmpty()) }
+    var setsText by rememberSaveable(exercise?.id) { mutableStateOf(exercise?.setsCount?.toString() ?: "3") }
+    var repsText by rememberSaveable(exercise?.id) { mutableStateOf(if (exercise == null) "10" else exercise.reps.orEmpty()) }
+    var weightText by rememberSaveable(exercise?.id) { mutableStateOf(exercise?.weightKg?.toString()?.replace('.', ',').orEmpty()) }
+    var notesText by rememberSaveable(exercise?.id) { mutableStateOf(exercise?.notes.orEmpty()) }
 
     val setsCount = setsText.toIntOrNull() ?: 0
-    val weightKg = weightText.toDoubleOrNull()
-    val isValid = name.isNotBlank() && name.length <= 80 && setsCount > 0
+    val weightKg = weightText.replace(',', '.').toDoubleOrNull()
+    val validWeight = weightText.isBlank() || (weightKg != null && weightKg.isFinite() && weightKg >= 0.0)
+    val isValid = name.isNotBlank() && name.length <= 80 && setsCount > 0 && validWeight
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Adicionar Exercício") },
+        title = { Text(if (exercise == null) "Adicionar exercício" else "Editar exercício") },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedTextField(
@@ -52,7 +55,7 @@ fun AddExerciseDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Row(
+                if (exercise == null) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -74,13 +77,11 @@ fun AddExerciseDialog(
                     )
                 }
 
-                OutlinedTextField(
+                if (exercise == null) OutlinedTextField(
                     value = weightText,
-                    onValueChange = {
-                        if (it.isEmpty() || it.toDoubleOrNull() != null || it.endsWith(".")) {
-                            weightText = it
-                        }
-                    },
+                    onValueChange = { weightText = it },
+                    isError = !validWeight,
+                    supportingText = if (validWeight) null else ({ Text("Informe uma carga maior ou igual a zero.") }),
                     label = { Text("Carga (kg - opcional)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -106,7 +107,7 @@ fun AddExerciseDialog(
                 },
                 enabled = isValid,
             ) {
-                Text("Adicionar")
+                Text(if (exercise == null) "Adicionar" else "Salvar")
             }
         },
         dismissButton = {

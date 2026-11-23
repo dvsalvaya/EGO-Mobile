@@ -69,7 +69,7 @@ class WorkoutRegressionTest {
                         status = "COMPLETED",
                     ),
                 )
-                database.workoutDao().insertExercise(
+                val exerciseId = database.workoutDao().insertExercise(
                     WorkoutExerciseEntity(
                         sessionId = sessionId,
                         name = "Exercício ${index + 1}",
@@ -77,6 +77,8 @@ class WorkoutRegressionTest {
                         setsCount = 3,
                     ),
                 )
+                database.workoutDao().insertSets(listOf(com.ego.mobile.data.local.entity.WorkoutSetEntity(
+                    exerciseId = exerciseId, position = 0, weightKg = 50.0, reps = 8, completed = true)))
             }
         }
         val viewModel = WorkoutViewModel(WorkoutRepositoryImpl(database.workoutDao()))

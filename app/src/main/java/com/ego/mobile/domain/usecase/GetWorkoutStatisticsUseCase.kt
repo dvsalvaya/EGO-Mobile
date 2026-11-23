@@ -49,7 +49,8 @@ class GetWorkoutStatisticsUseCase(
         val points = mutableMapOf<String, MutableList<LoadPoint>>()
 
         completed.forEach { session ->
-            val keysInSession = session.exercises
+            val performed = session.exercises.filter { exercise -> exercise.sets.any { it.completed } }
+            val keysInSession = performed
                 .mapNotNull { exercise -> normalizedName(exercise.name)?.let { it to exercise.name.trim() } }
                 .toMap()
             keysInSession.forEach { (key, displayName) ->
@@ -58,9 +59,9 @@ class GetWorkoutStatisticsUseCase(
             }
 
             val bestWeightByExercise = mutableMapOf<String, Double>()
-            session.exercises.forEach { exercise ->
+            performed.forEach { exercise ->
                 val key = normalizedName(exercise.name) ?: return@forEach
-                val weight = exercise.weightKg
+                val weight = exercise.sets.filter { it.completed }.mapNotNull { it.weightKg }.maxOrNull()
                 if (weight != null && weight > 0.0) {
                     bestWeightByExercise[key] = maxOf(bestWeightByExercise[key] ?: 0.0, weight)
                 }

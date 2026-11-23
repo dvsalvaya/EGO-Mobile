@@ -1,5 +1,7 @@
 package com.ego.mobile.data.local.dao
 
+import com.ego.mobile.data.local.entity.WorkoutSetEntity
+import com.ego.mobile.data.local.relation.ExerciseWithSets
 import com.ego.mobile.data.local.entity.WorkoutExerciseEntity
 import com.ego.mobile.data.local.entity.WorkoutSessionEntity
 import com.ego.mobile.data.local.relation.WorkoutSessionWithExercises
@@ -14,6 +16,20 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FakeWorkoutDao : WorkoutDao {
+    private val rows = mutableMapOf<Long, WorkoutSetEntity>()
+    private var nextSetId = 1L
+    override suspend fun insertSets(sets: List<WorkoutSetEntity>) {
+        sets.forEach { row ->
+            val id = nextSetId++
+            rows[id] = row.copy(id = id)
+        }
+    }
+    override suspend fun updateSet(row: WorkoutSetEntity) { rows[row.id] = row }
+    override suspend fun deleteSet(id: Long) { rows.remove(id) }
+    private fun withSets(exercises: List<WorkoutExerciseEntity>) = exercises.map { e ->
+        ExerciseWithSets(e, rows.values.filter { it.exerciseId == e.id })
+    }
+
     private val sessions = mutableMapOf<Long, WorkoutSessionEntity>()
     private val exercises = mutableMapOf<Long, WorkoutExerciseEntity>()
 
@@ -54,7 +70,7 @@ class FakeWorkoutDao : WorkoutDao {
                 val sessionExercises = exercises.values
                     .filter { it.sessionId == session.id }
                     .sortedBy { it.orderIndex }
-                WorkoutSessionWithExercises(session, sessionExercises)
+                WorkoutSessionWithExercises(session, withSets(sessionExercises))
             }
         }
     }
@@ -66,7 +82,7 @@ class FakeWorkoutDao : WorkoutDao {
         val sessionExercises = exercises.values
             .filter { it.sessionId == active.id }
             .sortedBy { it.orderIndex }
-        return WorkoutSessionWithExercises(active, sessionExercises)
+        return WorkoutSessionWithExercises(active, withSets(sessionExercises))
     }
 
     override fun getSessionWithExercises(sessionId: Long): Flow<WorkoutSessionWithExercises?> {
@@ -80,7 +96,7 @@ class FakeWorkoutDao : WorkoutDao {
         val sessionExercises = exercises.values
             .filter { it.sessionId == sessionId }
             .sortedBy { it.orderIndex }
-        return WorkoutSessionWithExercises(session, sessionExercises)
+        return WorkoutSessionWithExercises(session, withSets(sessionExercises))
     }
 
     override fun getCompletedSessions(): Flow<List<WorkoutSessionWithExercises>> {
@@ -92,7 +108,7 @@ class FakeWorkoutDao : WorkoutDao {
                     val sessionExercises = exercises.values
                         .filter { it.sessionId == session.id }
                         .sortedBy { it.orderIndex }
-                    WorkoutSessionWithExercises(session, sessionExercises)
+                    WorkoutSessionWithExercises(session, withSets(sessionExercises))
                 }
         }
     }
@@ -162,7 +178,7 @@ class WorkoutDaoTest {
         assertEquals(sessionId, active?.session?.id)
         assertEquals("Treino Pernas", active?.session?.title)
         assertEquals(1, active?.exercises?.size)
-        assertEquals("Agachamento", active?.exercises?.first()?.name)
+        assertEquals("Agachamento", active?.exercises?.first()?.exercise?.name)
     }
 
     @Test

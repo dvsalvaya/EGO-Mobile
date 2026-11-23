@@ -101,13 +101,13 @@ private fun HistoricalSessionItem(session: WorkoutSession) {
 
             if (session.exercises.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
-                val exerciseNames = session.exercises.joinToString(", ") { it.name }
-                Text(
-                    text = exerciseNames,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    maxLines = 2,
-                )
+                session.exercises.forEach { exercise ->
+                    Text(exercise.name, fontWeight = FontWeight.SemiBold)
+                    exercise.sets.forEachIndexed { index, row ->
+                        val load = row.weightKg?.let { " · ${it.toString().removeSuffix(".0").replace('.', ',')} kg" }.orEmpty()
+                        Text("Série ${index + 1} · ${row.reps} reps$load", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
     }

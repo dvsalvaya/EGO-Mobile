@@ -11,6 +11,13 @@ data class WorkoutSessionWithExercises(
     @Relation(
         parentColumn = "id",
         entityColumn = "sessionId",
+        entity = WorkoutExerciseEntity::class,
     )
-    val exercises: List<WorkoutExerciseEntity> = emptyList(),
+    val exercises: List<ExerciseWithSets> = emptyList(),
+)
+
+data class ExerciseWithSets(
+    @Embedded val exercise: WorkoutExerciseEntity,
+    @Relation(parentColumn = "id", entityColumn = "exerciseId")
+    val sets: List<com.ego.mobile.data.local.entity.WorkoutSetEntity>,
 )

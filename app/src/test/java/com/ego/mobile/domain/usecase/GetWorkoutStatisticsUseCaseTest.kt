@@ -46,6 +46,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 0,
                     setsCount = 3,
                     reps = "10",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = 80.0, completed = true)),
                     weightKg = 80.0,
                     notes = null,
                 ),
@@ -56,6 +57,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 1,
                     setsCount = 4,
                     reps = "8",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = 100.0, completed = true)),
                     weightKg = 100.0,
                     notes = null,
                 )
@@ -76,6 +78,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 0,
                     setsCount = 3,
                     reps = "6",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = 85.0, completed = true)),
                     weightKg = 85.0,
                     notes = null,
                 ),
@@ -86,6 +89,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 1,
                     setsCount = 3,
                     reps = "8",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = 75.0, completed = true)),
                     weightKg = 75.0,
                     notes = null,
                 ),
@@ -96,6 +100,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 1,
                     setsCount = 3,
                     reps = "10",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = null, completed = true)),
                     weightKg = null,
                     notes = null,
                 )
@@ -163,6 +168,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 0,
                     setsCount = 3,
                     reps = "10",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = 80.0, completed = true)),
                     weightKg = 80.0,
                     notes = null,
                 )
@@ -183,6 +189,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 0,
                     setsCount = 4,
                     reps = "8",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = 100.0, completed = true)),
                     weightKg = 100.0,
                     notes = null,
                 )
@@ -214,6 +221,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 0,
                     setsCount = 3,
                     reps = "10",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = null, completed = true)),
                     weightKg = null,
                     notes = null,
                 )
@@ -247,6 +255,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 0,
                     setsCount = 3,
                     reps = "10",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = 80.0, completed = true)),
                     weightKg = 80.0,
                     notes = null,
                 )
@@ -266,6 +275,7 @@ class GetWorkoutStatisticsUseCaseTest {
                     orderIndex = 0,
                     setsCount = 4,
                     reps = "8",
+                    sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = 120.0, completed = true)),
                     weightKg = 120.0,
                     notes = null,
                 )
@@ -365,11 +375,12 @@ class GetWorkoutStatisticsUseCaseTest {
         name = name,
         orderIndex = orderIndex,
         setsCount = 3,
+        sets = listOf(com.ego.mobile.domain.model.WorkoutSet(position = 0, reps = 8, weightKg = weightKg, completed = true)),
         weightKg = weightKg,
         reps = reps,
     )
 
-    private class FakeWorkoutRepository : WorkoutRepository {
+    private class FakeWorkoutRepository : WorkoutRepository by com.ego.mobile.data.repository.WorkoutRepositoryImpl(com.ego.mobile.data.local.dao.FakeWorkoutDao()) {
         val completedSessions = MutableStateFlow<List<WorkoutSession>>(emptyList())
 
         override fun getActiveSession(): Flow<WorkoutSession?> = TODO("Not used by this test")

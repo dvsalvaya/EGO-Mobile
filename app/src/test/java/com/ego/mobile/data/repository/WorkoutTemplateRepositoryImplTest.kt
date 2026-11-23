@@ -209,7 +209,7 @@ class WorkoutTemplateRepositoryImplTest {
             store.exercises.values.filter { it.modelId == modelId }
     }
 
-    private class FakeWorkoutRepository : WorkoutRepository {
+    private class FakeWorkoutRepository : WorkoutRepository by com.ego.mobile.data.repository.WorkoutRepositoryImpl(com.ego.mobile.data.local.dao.FakeWorkoutDao()) {
         private val session = MutableStateFlow<WorkoutSession?>(null)
         private var nextExerciseId = 1L
 
@@ -218,6 +218,13 @@ class WorkoutTemplateRepositoryImplTest {
         override fun getCompletedSessions(): Flow<List<WorkoutSession>> = MutableStateFlow(emptyList())
         override fun getSessionById(sessionId: Long): Flow<WorkoutSession?> =
             session.map { if (it?.id == sessionId) it else null }
+
+        override suspend fun startPrescribed(title: String, startedAt: Long, exercises: List<WorkoutExercise>) = runCatching {
+            session.value?.let { return@runCatching it }
+            val created = startSession(title, startedAt).getOrThrow()
+            exercises.forEach { addExercise(it.copy(sessionId = created.id)).getOrThrow() }
+            session.value!!
+        }
 
         override suspend fun startSession(title: String, startedAt: Long): Result<WorkoutSession> {
             session.value?.let { return Result.success(it) }

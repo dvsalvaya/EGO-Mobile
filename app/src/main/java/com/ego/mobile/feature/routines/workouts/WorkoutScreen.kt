@@ -60,9 +60,13 @@ fun WorkoutScreen(
         }
     }
 
-    LaunchedEffect(uiState.errorMessage) {
+    val pendingRetry by viewModel.pendingRetry.collectAsState()
+    LaunchedEffect(uiState.errorMessage, pendingRetry) {
         uiState.errorMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
+            if (pendingRetry) {
+                if (snackbarHostState.showSnackbar(message, "Tentar novamente", duration = androidx.compose.material3.SnackbarDuration.Indefinite) ==
+                    androidx.compose.material3.SnackbarResult.ActionPerformed) viewModel.retryWrite()
+            } else snackbarHostState.showSnackbar(message)
             viewModel.clearError()
         }
     }
@@ -93,6 +97,7 @@ fun WorkoutScreen(
     }
 
     Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Box(
@@ -113,18 +118,6 @@ fun WorkoutScreen(
                 if (viewingActiveWorkout && activeSession != null) {
                     // Tela de execução da sessão ativa
                     Column(modifier = Modifier.fillMaxSize()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TextButton(onClick = { viewingActiveWorkout = false }) {
-                                Text("← Ver Visão Geral")
-                            }
-                        }
-
                         ActiveWorkoutView(
                             session = activeSession,
                             elapsedTimeMillis = uiState.elapsedTimeMillis,
@@ -133,6 +126,10 @@ fun WorkoutScreen(
                             onComplete = { viewModel.completeSession() },
                             onDiscard = { viewModel.discardSession() },
                             onAddExerciseClick = { showAddExerciseDialog = true },
+                            onOverview = { viewingActiveWorkout = false },
+                            onEditExercise = viewModel::updateExercise,
+                            onChange = viewModel::changeSet,
+                            onAppend = viewModel::appendSet,
                             onRemoveExercise = { exId -> viewModel.removeExercise(exId) },
                         )
                     }

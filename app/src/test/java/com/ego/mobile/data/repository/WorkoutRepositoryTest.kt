@@ -89,6 +89,7 @@ class WorkoutRepositoryTest {
         active = repository.getActiveSession().first()
         assertEquals(WorkoutSessionStatus.IN_PROGRESS, active?.status)
 
+        repository.changeSet(active!!.exercises.single().sets.first().id, com.ego.mobile.domain.model.SetChange.Check(true)).getOrThrow()
         // Finalizar
         val completeResult = repository.completeSession(session.id, endedAt = 4000L)
         assertTrue(completeResult.isSuccess)

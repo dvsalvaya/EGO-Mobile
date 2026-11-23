@@ -61,5 +61,12 @@ fun WorkoutSession.toEntity(): WorkoutSessionEntity {
 }
 
 fun WorkoutSessionWithExercises.toDomain(): WorkoutSession {
-    return session.toDomain(exercises)
+    val completed = session.status == WorkoutSessionStatus.COMPLETED.name
+    val projection = exercises.sortedWith(compareBy({ it.exercise.orderIndex }, { it.exercise.id })).mapNotNull { item ->
+        val sets = item.sets.sortedBy { it.position }.filter { !completed || it.completed }.map {
+            com.ego.mobile.domain.model.WorkoutSet(it.id, it.position, it.weightKg, it.reps, it.completed)
+        }
+        if (completed && sets.isEmpty()) null else item.exercise.toDomain().copy(sets = sets)
+    }
+    return session.toDomain().copy(exercises = projection)
 }

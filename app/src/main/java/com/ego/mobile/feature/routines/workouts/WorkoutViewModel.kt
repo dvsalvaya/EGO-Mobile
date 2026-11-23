@@ -3,6 +3,7 @@ package com.ego.mobile.feature.routines.workouts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ego.mobile.data.local.EgoDatabaseProvider
@@ -145,9 +146,35 @@ class WorkoutViewModel(
         }
     }
 
+    private val writes = Channel<suspend () -> Result<Unit>>(Channel.UNLIMITED)
+    private val retry = Channel<Unit>(Channel.CONFLATED)
+    val pendingRetry = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            for (write in writes) {
+                var result = write()
+                while (result.isFailure) {
+                    pendingRetry.value = true
+                    _uiState.value = _uiState.value.copy(errorMessage = "Não foi possível salvar a alteração.")
+                    retry.receive()
+                    pendingRetry.value = false
+                    result = write()
+                }
+            }
+        }
+    }
+
+    fun retryWrite() { retry.trySend(Unit) }
+    fun changeSet(id: Long, change: com.ego.mobile.domain.model.SetChange) {
+        writes.trySend { repository.changeSet(id, change) }
+    }
+    fun appendSet(id: Long) { writes.trySend { repository.appendSet(id) } }
+    fun updateExercise(exercise: WorkoutExercise) { writes.trySend { repository.updateExercise(exercise) } }
+
     fun completeSession() {
         val currentId = _uiState.value.activeSession?.id ?: return
-        viewModelScope.launch {
+        writes.trySend {
             repository.completeSession(currentId, clock())
                 .onSuccess {
                     eventChannel.send(WorkoutEvent.SessionCompleted)
@@ -155,6 +182,7 @@ class WorkoutViewModel(
                 .onFailure { error ->
                     eventChannel.send(WorkoutEvent.Error(error.message ?: "Erro ao finalizar treino"))
                 }
+            Result.success(Unit)
         }
     }
 
@@ -191,7 +219,7 @@ class WorkoutViewModel(
         }
 
         viewModelScope.launch {
-            val nextOrderIndex = current.exercises.size
+            val nextOrderIndex = (current.exercises.maxOfOrNull { it.orderIndex } ?: -1) + 1
             val exercise = WorkoutExercise(
                 sessionId = current.id,
                 name = name.trim(),
@@ -241,14 +269,17 @@ class WorkoutViewModel(
 @Composable
 fun rememberWorkoutViewModel(): WorkoutViewModel {
     val context = LocalContext.current.applicationContext
-    return remember(context) {
-        val database = EgoDatabaseProvider.getDatabase(context)
-        val workoutRepository = WorkoutRepositoryImpl(database.workoutDao())
-        WorkoutViewModel(
-            repository = workoutRepository,
-            templateRepository = WorkoutTemplateRepositoryImpl(
-                database.trainingModelDao(), database.trainingModelExerciseDao(), workoutRepository,
-            ),
-        )
+    val owner = checkNotNull(androidx.activity.compose.LocalActivity.current as? androidx.lifecycle.ViewModelStoreOwner)
+    return remember(owner) {
+        val factory = androidx.lifecycle.viewmodel.viewModelFactory {
+            initializer {
+                val database = EgoDatabaseProvider.getDatabase(context)
+                val repository = WorkoutRepositoryImpl(database.workoutDao())
+                WorkoutViewModel(repository = repository, templateRepository = WorkoutTemplateRepositoryImpl(
+                    database.trainingModelDao(), database.trainingModelExerciseDao(), repository,
+                ))
+            }
+        }
+        androidx.lifecycle.ViewModelProvider(owner, factory)[WorkoutViewModel::class.java]
     }
 }

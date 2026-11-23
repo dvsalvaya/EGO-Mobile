@@ -10,6 +10,9 @@ interface WorkoutRepository {
     fun getCompletedSessions(): Flow<List<WorkoutSession>>
     fun getSessionById(sessionId: Long): Flow<WorkoutSession?>
     suspend fun startSession(title: String, startedAt: Long = System.currentTimeMillis()): Result<WorkoutSession>
+    suspend fun startPrescribed(title: String, startedAt: Long, exercises: List<WorkoutExercise>): Result<WorkoutSession>
+    suspend fun appendSet(exerciseId: Long): Result<Unit>
+    suspend fun changeSet(id: Long, change: com.ego.mobile.domain.model.SetChange): Result<Unit>
     suspend fun pauseSession(sessionId: Long): Result<Unit>
     suspend fun resumeSession(sessionId: Long): Result<Unit>
     suspend fun completeSession(sessionId: Long, endedAt: Long = System.currentTimeMillis()): Result<Unit>

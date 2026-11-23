@@ -105,7 +105,7 @@ internal data class CompleteTaskCall(
     val completedAt: Long,
 )
 
-internal class FakeConsolidationWorkoutRepository : WorkoutRepository {
+internal class FakeConsolidationWorkoutRepository : WorkoutRepository by com.ego.mobile.data.repository.WorkoutRepositoryImpl(com.ego.mobile.data.local.dao.FakeWorkoutDao()) {
     val activeSession = MutableStateFlow<WorkoutSession?>(null)
     val completedSessions = MutableStateFlow<List<WorkoutSession>>(emptyList())
 

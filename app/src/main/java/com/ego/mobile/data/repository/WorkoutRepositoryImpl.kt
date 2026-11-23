@@ -1,10 +1,8 @@
 package com.ego.mobile.data.repository
 
 import com.ego.mobile.data.local.dao.WorkoutDao
-import com.ego.mobile.data.local.entity.WorkoutSessionEntity
 import com.ego.mobile.data.local.mapper.toDomain
 import com.ego.mobile.data.local.mapper.toEntity
-import com.ego.mobile.data.local.relation.WorkoutSessionWithExercises
 import com.ego.mobile.domain.model.WorkoutExercise
 import com.ego.mobile.domain.model.WorkoutSession
 import com.ego.mobile.domain.model.WorkoutSessionStatus
@@ -32,56 +30,30 @@ class WorkoutRepositoryImpl(
         return workoutDao.getSessionWithExercises(sessionId).map { it?.toDomain() }
     }
 
-    override suspend fun startSession(title: String, startedAt: Long): Result<WorkoutSession> = runCatching {
-        // Idempotency: Se já existe sessão ativa, retorna a existente
-        val existing = workoutDao.getActiveSessionSync()
-        if (existing != null) {
-            return@runCatching existing.toDomain()
-        }
+    override suspend fun startSession(title: String, startedAt: Long): Result<WorkoutSession> =
+        startPrescribed(title, startedAt, emptyList())
 
-        require(title.isNotBlank()) { "Workout session title must not be blank" }
-
-        val entity = WorkoutSessionEntity(
-            title = title.trim(),
-            startedAt = startedAt,
-            status = WorkoutSessionStatus.IN_PROGRESS.name,
-        )
-        val id = workoutDao.insertSession(entity)
-        val created = workoutDao.getSessionWithExercisesSync(id)
-            ?: WorkoutSessionWithExercises(workoutDao.getSessionById(id)!!)
-        created.toDomain()
+    override suspend fun startPrescribed(title: String, startedAt: Long, exercises: List<WorkoutExercise>) = runCatching {
+        workoutDao.start(title, startedAt, exercises.map { it.toEntity() }).toDomain()
     }
 
-    override suspend fun pauseSession(sessionId: Long): Result<Unit> = runCatching {
-        val sessionEntity = workoutDao.getSessionById(sessionId)
-            ?: throw IllegalArgumentException("Workout session with id $sessionId not found")
-        val domain = sessionEntity.toDomain()
-        val updated = domain.transitionTo(WorkoutSessionStatus.PAUSED, System.currentTimeMillis())
-        workoutDao.updateSession(updated.toEntity())
+    override suspend fun appendSet(exerciseId: Long) = runCatching { workoutDao.appendSet(exerciseId) }
+    override suspend fun changeSet(id: Long, change: com.ego.mobile.domain.model.SetChange) = runCatching { workoutDao.changeSet(id, change) }
+
+    override suspend fun pauseSession(sessionId: Long) = runCatching {
+        workoutDao.transition(sessionId, WorkoutSessionStatus.PAUSED, System.currentTimeMillis())
     }
 
-    override suspend fun resumeSession(sessionId: Long): Result<Unit> = runCatching {
-        val sessionEntity = workoutDao.getSessionById(sessionId)
-            ?: throw IllegalArgumentException("Workout session with id $sessionId not found")
-        val domain = sessionEntity.toDomain()
-        val updated = domain.transitionTo(WorkoutSessionStatus.IN_PROGRESS, System.currentTimeMillis())
-        workoutDao.updateSession(updated.toEntity())
+    override suspend fun resumeSession(sessionId: Long) = runCatching {
+        workoutDao.transition(sessionId, WorkoutSessionStatus.IN_PROGRESS, System.currentTimeMillis())
     }
 
-    override suspend fun completeSession(sessionId: Long, endedAt: Long): Result<Unit> = runCatching {
-        val sessionEntity = workoutDao.getSessionById(sessionId)
-            ?: throw IllegalArgumentException("Workout session with id $sessionId not found")
-        val domain = sessionEntity.toDomain()
-        val updated = domain.transitionTo(WorkoutSessionStatus.COMPLETED, timestamp = endedAt)
-        workoutDao.updateSession(updated.toEntity())
+    override suspend fun completeSession(sessionId: Long, endedAt: Long) = runCatching {
+        workoutDao.transition(sessionId, WorkoutSessionStatus.COMPLETED, endedAt)
     }
 
-    override suspend fun cancelSession(sessionId: Long): Result<Unit> = runCatching {
-        val sessionEntity = workoutDao.getSessionById(sessionId)
-            ?: throw IllegalArgumentException("Workout session with id $sessionId not found")
-        val domain = sessionEntity.toDomain()
-        val updated = domain.transitionTo(WorkoutSessionStatus.CANCELLED, System.currentTimeMillis())
-        workoutDao.updateSession(updated.toEntity())
+    override suspend fun cancelSession(sessionId: Long) = runCatching {
+        workoutDao.transition(sessionId, WorkoutSessionStatus.CANCELLED, System.currentTimeMillis())
     }
 
     override suspend fun deleteSession(sessionId: Long): Result<Unit> = runCatching {
@@ -89,14 +61,14 @@ class WorkoutRepositoryImpl(
     }
 
     override suspend fun addExercise(exercise: WorkoutExercise): Result<Long> = runCatching {
-        workoutDao.insertExercise(exercise.toEntity())
+        workoutDao.addWithSets(exercise.toEntity())
     }
 
     override suspend fun updateExercise(exercise: WorkoutExercise): Result<Unit> = runCatching {
-        workoutDao.updateExercise(exercise.toEntity())
+        workoutDao.editMetadata(exercise.toEntity())
     }
 
     override suspend fun removeExercise(exerciseId: Long): Result<Unit> = runCatching {
-        workoutDao.deleteExercise(exerciseId)
+        workoutDao.removeActiveExercise(exerciseId)
     }
 }
