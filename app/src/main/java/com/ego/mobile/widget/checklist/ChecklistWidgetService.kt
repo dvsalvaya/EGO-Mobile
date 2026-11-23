@@ -110,7 +110,16 @@ class ChecklistRemoteViewsFactory(private val context: Context) : RemoteViewsSer
             putExtra("widgetItem", item.id)
             putExtra("widgetDate", date.toString())
         }
+        views.setContentDescription(
+            R.id.checklist_item_root,
+            "Abrir detalhes: ${item.name} (${item.kind.label})",
+        )
         views.setOnClickFillInIntent(R.id.checklist_item_root, rowFillIn)
+        views.setContentDescription(
+            R.id.checklist_item_content,
+            "Abrir detalhes: ${item.name} (${item.kind.label})",
+        )
+        views.setOnClickFillInIntent(R.id.checklist_item_content, rowFillIn)
 
         return views
     }
