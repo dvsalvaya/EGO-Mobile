@@ -14,7 +14,7 @@ fun DeleteConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Excluir tarefa?") },
-        text = { Text("Tem certeza que deseja excluir \"$taskTitle\"?") },
+        text = { Text("Você vai excluir \"$taskTitle\". Dá para desfazer logo depois.") },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Excluir") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )

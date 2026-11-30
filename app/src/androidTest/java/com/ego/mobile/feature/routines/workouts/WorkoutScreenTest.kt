@@ -25,6 +25,7 @@ import com.ego.mobile.data.local.entity.WorkoutSessionEntity
 import com.ego.mobile.data.repository.WorkoutRepositoryImpl
 import com.ego.mobile.data.repository.WorkoutTemplateRepositoryImpl
 import com.ego.mobile.domain.model.SetChange
+import com.ego.mobile.domain.model.WorkoutSessionStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -228,14 +229,25 @@ class WorkoutScreenTest {
         composeRule.onNodeWithText("0 de 0 séries concluídas.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Continuar").performClick()
         assertEquals("Livre sem linhas", vm.uiState.value.activeSession?.title)
+        composeRule.onNodeWithText("Pausar").performClick()
+        composeRule.waitUntil(5_000) {
+            vm.uiState.value.activeSession?.status == WorkoutSessionStatus.PAUSED
+        }
+        composeRule.onNodeWithText("Retomar").performClick()
+        composeRule.waitUntil(5_000) {
+            vm.uiState.value.activeSession?.status == WorkoutSessionStatus.IN_PROGRESS
+        }
+        composeRule.onNodeWithText("Pausar").assertIsDisplayed()
 
         composeRule.onNodeWithText("Finalizar treino").performClick()
         composeRule.onNodeWithText("Descartar treino").performClick()
         composeRule.onNodeWithText("Descartar").performClick()
-        composeRule.waitUntil(5_000) { vm.uiState.value.activeSession == null }
+        composeRule.waitUntil(5_000) {
+            vm.uiState.value.activeSession == null && vm.uiState.value.completedSessions.isEmpty()
+        }
         assertTrue(vm.uiState.value.completedSessions.isEmpty())
         composeRule.onNode(hasText("Iniciar treino") and hasClickAction()).performClick()
-        composeRule.onNodeWithText("Novo Treino").assertIsDisplayed()
+        composeRule.onNodeWithText("Novo treino").assertIsDisplayed()
 
     }
 
@@ -294,7 +306,7 @@ class WorkoutScreenTest {
             composeRule.activity.setContent { MaterialTheme { WorkoutScreen(viewModel) } }
         }
         composeRule.waitUntil(5_000) { !viewModel.uiState.value.isLoading }
-        listOf("Modelos de treino", "Força A", "Estatísticas", "1 treino concluído", "Evolução de carga", "Histórico").forEach {
+        listOf("Modelos de treino", "Força A", "Estatísticas", "1 treino concluído", "Maior carga por treino", "Histórico").forEach {
             composeRule.onNodeWithTag("workout_overview").performScrollToNode(hasText(it))
             composeRule.onNodeWithText(it).assertIsDisplayed()
         }

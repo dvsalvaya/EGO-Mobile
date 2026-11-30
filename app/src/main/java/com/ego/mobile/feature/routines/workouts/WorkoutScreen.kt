@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
@@ -34,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import com.ego.mobile.domain.model.WorkoutSessionStatus
 import com.ego.mobile.feature.routines.RoutineCard
 import com.ego.mobile.feature.routines.RoutineHeading
 import com.ego.mobile.feature.routines.workouts.components.ActiveWorkoutView
@@ -86,11 +85,11 @@ fun WorkoutScreen(
                 }
                 WorkoutEvent.SessionStarted -> {
                     viewingActiveWorkout = true
-                    snackbarHostState.showSnackbar("Treino iniciado!")
+                    snackbarHostState.showSnackbar("Treino iniciado.")
                 }
                 WorkoutEvent.SessionCompleted -> {
                     viewingActiveWorkout = false
-                    snackbarHostState.showSnackbar("Treino finalizado e salvo no histórico!")
+                    snackbarHostState.showSnackbar("Treino salvo no histórico.")
                 }
                 WorkoutEvent.SessionDiscarded -> {
                     viewingActiveWorkout = false
@@ -143,21 +142,30 @@ fun WorkoutScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        item { RoutineHeading("Treinos", "Vamos treinar?") }
+                        item { RoutineHeading("Treinos") }
                         item {
-                            RoutineCard {
-                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text(activeSession?.title ?: "Iniciar treino", style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        if (activeSession != null) "Treino ativo · ${formatDuration(uiState.elapsedTimeMillis)}"
-                                        else "Registre exercícios, séries, repetições e cargas em tempo real.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Button(
-                                        onClick = { if (activeSession == null) showStartDialog = true else viewingActiveWorkout = true },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                    ) { Text(if (activeSession == null) "Iniciar treino" else "Continuar treino") }
+                            if (activeSession == null) {
+                                Button(
+                                    onClick = { showStartDialog = true },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) { Text("Iniciar treino") }
+                            } else {
+                                RoutineCard {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Text(activeSession.title, style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            "${if (activeSession.status == WorkoutSessionStatus.PAUSED) "Pausado" else "Em andamento"} · ${formatDuration(uiState.elapsedTimeMillis)}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Button(
+                                            onClick = { viewingActiveWorkout = true },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        ) { Text("Continuar treino") }
+                                    }
                                 }
                             }
                         }
@@ -178,6 +186,7 @@ fun WorkoutScreen(
                         item {
                             WorkoutHistoryView(
                                 completedSessions = uiState.completedSessions,
+                                hasActiveSession = activeSession != null,
                                 onStartWorkout = {
                                     if (activeSession != null) viewingActiveWorkout = true else showStartDialog = true
                                 },
@@ -194,22 +203,16 @@ fun WorkoutScreen(
         var titleInput by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showStartDialog = false },
-            title = { Text("Novo Treino") },
+            title = { Text("Novo treino") },
             text = {
-                Column {
-                    Text(
-                        text = "Informe um título para o seu treino (opcional):",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = titleInput,
-                        onValueChange = { titleInput = it },
-                        placeholder = { Text("Ex: Treino A - Peito e Tríceps") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                OutlinedTextField(
+                    value = titleInput,
+                    onValueChange = { titleInput = it },
+                    label = { Text("Nome do treino (opcional)") },
+                    placeholder = { Text("Ex.: Peito e tríceps") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             },
             confirmButton = {
                 Button(

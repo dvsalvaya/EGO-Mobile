@@ -168,6 +168,7 @@ class HistoryUseCaseTest {
             taskRepository = tasks,
             workoutRepository = workouts,
             haircareRepository = haircare,
+            dates = flowOf(LocalDate.of(2026, 11, 18)),
         )
         val emissions = mutableListOf<List<HistoryItem>>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {

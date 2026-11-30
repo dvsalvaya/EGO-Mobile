@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import java.time.LocalDate
 
 class HabitsViewModel(
@@ -36,9 +37,19 @@ class HabitsViewModel(
     val uiState: StateFlow<HabitsUiState> = _uiState.asStateFlow()
 
     private val updateHabitFrequencyUseCase = UpdateHabitFrequencyUseCase()
+    private var observeJob: Job? = null
 
     init {
-        repository.observeHabitCalendars().combine(habitDates()) { calendars, _ ->
+        observeHabits()
+    }
+
+    fun retryLoading() {
+        observeJob?.cancel()
+        observeHabits()
+    }
+
+    private fun observeHabits() {
+        observeJob = repository.observeHabitCalendars().combine(habitDates()) { calendars, _ ->
             val date = today()
             val visible = calendars.filter { it.habit.status != HabitStatus.ARCHIVED }
             val habits = visible.map { it.habit }.sortedByDescending { it.updatedAt }
@@ -51,14 +62,16 @@ class HabitsViewModel(
                 weeksByHabitId = visible.associate { it.habit.id to it.weekThrough(date) },
                 isLoading = false,
                 errorMessage = null,
+                isLoadError = false,
             )
         }
-            .onStart { _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null) }
+            .onStart { _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, isLoadError = false) }
             .onEach { _uiState.value = it }
             .catch { throwable ->
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     errorMessage = throwable.message ?: "Não foi possível carregar os hábitos.",
+                    isLoadError = true,
                 )
             }
             .launchIn(viewModelScope)

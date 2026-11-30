@@ -24,6 +24,9 @@ class HaircareRepositoryImpl(
     private val today: () -> LocalDate = { LocalDate.now(ZoneId.of("America/Sao_Paulo")) },
 ) : HaircareRepository {
 
+    override fun observeAllOccurrences(): Flow<List<HaircareOccurrence>> = haircareDao
+        .observeAllOccurrences().map { rows -> rows.map { it.occurrence.toDomain().copy(supersededAt = it.supersededAt) } }.flowOn(ioDispatcher)
+
     override fun observeActiveRoutine(): Flow<HaircareRoutine?> = haircareDao
         .getActiveRoutine()
         .map { it?.toDomain() }

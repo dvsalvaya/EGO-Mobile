@@ -87,15 +87,22 @@ fun HabitsScreen(
                 }
                 Text("Hábitos", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
             }
-            uiState.errorMessage?.let { Text(it, color = colors.error) }
+            uiState.errorMessage?.let { message ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(message, color = colors.error)
+                    if (uiState.isLoadError) {
+                        TextButton(onClick = viewModel::retryLoading) { Text("Tentar novamente") }
+                    }
+                }
+            }
             when {
                 uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
                 showEmptyState -> EmptyState(
-                    title = "Nenhum hábito cadastrado",
-                    message = "Crie um hábito para começar a acompanhar sua rotina.",
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    title = "Nenhum hábito ainda",
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    isCard = true,
                     icon = { Icon(painterResource(R.drawable.ic_habits), contentDescription = null) },
                     actionLabel = "Adicionar hábito",
                     onActionClick = { isDialogOpen = true },
@@ -161,12 +168,12 @@ fun HabitsScreen(
         AlertDialog(
             onDismissRequest = { pendingFrequencyChange = null },
             title = { Text("Alterar frequência?") },
-            text = { Text("O progresso desta semana será recalculado conforme o novo plano.") },
+            text = { Text("A nova frequência vale a partir de hoje. O que você já registrou fica no histórico.") },
             confirmButton = {
                 Button(onClick = {
                     viewModel.onUpdateHabitDetails(pending.habit.id, pending.name, pending.description, pending.frequency)
                     pendingFrequencyChange = null
-                }) { Text("Confirmar") }
+                }) { Text("Alterar frequência") }
             },
             dismissButton = { OutlinedButton(onClick = { pendingFrequencyChange = null }) { Text("Cancelar") } },
         )
@@ -202,7 +209,7 @@ fun HabitsScreen(
                 } else {
                     Button(onClick = { viewModel.onResumeHabit(habit.id); detailHabit = null }, modifier = Modifier.fillMaxWidth()) { Text("Retomar hábito") }
                 }
-                OutlinedButton(onClick = { detailHabit = null; dateHabit = habit }, modifier = Modifier.fillMaxWidth()) { Text("Registrar conclusão anterior") }
+                OutlinedButton(onClick = { detailHabit = null; dateHabit = habit }, modifier = Modifier.fillMaxWidth()) { Text("Registrar em outra data") }
                 OutlinedButton(onClick = { detailHabit = null; archivingHabit = habit }, modifier = Modifier.fillMaxWidth()) { Text("Arquivar") }
                 Spacer(Modifier.height(24.dp))
             }

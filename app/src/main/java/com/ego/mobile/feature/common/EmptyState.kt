@@ -28,10 +28,10 @@ import com.ego.mobile.R
 @Composable
 fun EmptyState(
     title: String,
-    message: String,
+    message: String? = null,
     modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null,
-    iconContentDescription: String? = "Ícone de estado vazio",
+    iconContentDescription: String? = null,
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null,
     isCard: Boolean = false,
@@ -45,7 +45,7 @@ fun EmptyState(
             if (iconContentDescription != null || icon != null) {
                 Box(
                     modifier = Modifier.size(48.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
                         .semantics { iconContentDescription?.let { contentDescription = it } },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -62,12 +62,14 @@ fun EmptyState(
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            if (message != null) {
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             if (!actionLabel.isNullOrBlank() && onActionClick != null) {
                 Button(
                     onClick = onActionClick,

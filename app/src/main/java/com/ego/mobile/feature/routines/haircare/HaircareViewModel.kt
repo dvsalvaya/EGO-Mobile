@@ -123,7 +123,7 @@ class HaircareViewModel(
     fun recordExecution(occurrenceId: Long, notes: String? = null) {
         viewModelScope.launch {
             recordExecutionUseCase(occurrenceId, clock(), notes)
-                .onFailure { error -> setError(error.message ?: "Não foi possível registrar a execução.") }
+                .onFailure { error -> setError(error.message ?: "Não foi possível concluir a etapa.") }
         }
     }
 

@@ -14,6 +14,7 @@ data class HabitsUiState(
     val weeksByHabitId: Map<Long, HabitWeek> = emptyMap(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val isLoadError: Boolean = false,
 ) {
     val isEmpty: Boolean
         get() = activeHabits.isEmpty() && pausedHabits.isEmpty()

@@ -4,8 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -38,9 +40,10 @@ class HaircareHistoryListTest {
 
     @Test fun historyShowsActualCompletionTimeAndNotesInNewestFirstOrder() {
         launch(HistoryHaircareRepository())
-        composeRule.onNodeWithTag("haircare_screen_list").performScrollToNode(hasText("Histórico de cuidados"))
+        composeRule.onNodeWithTag("haircare_active_screen").performScrollToNode(hasText("Histórico de cuidados"))
         composeRule.onNodeWithText("Histórico de cuidados").assertIsDisplayed()
-        composeRule.onNodeWithTag("haircare_screen_list").performScrollToNode(hasText("Nutrição concluída"))
+        composeRule.onNodeWithTag("haircare_active_screen").performScrollToNode(hasText("Reconstrução concluída"))
+        composeRule.onNodeWithText("Reconstrução concluída").assertIsDisplayed()
         composeRule.onNodeWithText("Notas: Máscara nutritiva").assertIsDisplayed()
         composeRule.onNodeWithText("Executada em 13/11/2026 às 07:00").assertIsDisplayed()
         val newer = composeRule.onNodeWithText("Reconstrução concluída").fetchSemanticsNode().boundsInRoot.top
@@ -50,7 +53,7 @@ class HaircareHistoryListTest {
 
     @Test fun weekAndMonthCrossBoundaryAndEmptyDayHasDetails() {
         launch(HistoryHaircareRepository())
-        composeRule.onNodeWithTag("haircare_screen_list").performScrollToNode(hasContentDescription("Próxima semana"))
+        composeRule.onNodeWithTag("haircare_active_screen").performScrollToNode(hasContentDescription("Próxima semana"))
         composeRule.onNodeWithContentDescription("Próxima semana").performClick()
         composeRule.onNodeWithText("Semana de 7/12").assertIsDisplayed()
         composeRule.onNodeWithText("Ver mês").performClick()
@@ -72,30 +75,30 @@ class HaircareHistoryListTest {
     @Test fun recordingUpdatesRepositoryAndHistory() {
         val repository = HistoryHaircareRepository()
         val viewModel = launch(repository)
-        composeRule.onNodeWithText("Registrar execução").performClick()
+        composeRule.onNodeWithText("Concluir etapa").performClick()
         composeRule.waitUntil(5_000) { repository.recordedId == 3L }
         assertEquals(timestamp, repository.recordedAt)
         composeRule.waitUntil(5_000) {
             (viewModel.uiState.value as? HaircareUiState.ActiveRoutine)?.history?.any { it.id == 3L } == true
         }
-        composeRule.onNodeWithTag("haircare_screen_list").performScrollToNode(hasText("Hidratação pendente"))
+        composeRule.onNodeWithTag("haircare_active_screen").performScrollToNode(hasText("Hidratação pendente"))
         composeRule.onNodeWithText("Executada em 30/11/2026 às 07:00").assertIsDisplayed()
     }
 
     @Test fun pendingStepDetailsOfferRescheduling() {
         launch(HistoryHaircareRepository())
         composeRule.onNodeWithText("Hidratação pendente").performClick()
-        composeRule.onNodeWithText("Etapas de 01/12/2026").assertIsDisplayed()
-        composeRule.onNodeWithText("Hidratação · Pendente").assertIsDisplayed()
+        composeRule.onNodeWithText("Hidratação · 2026-12-01").assertIsDisplayed()
         composeRule.onNodeWithText("Reagendar").performClick()
         composeRule.onNodeWithText("Salvar").assertIsDisplayed()
         composeRule.onNodeWithText("Cancelar").performClick()
     }
 
-    @Test fun headingOpensRoutineDetails() {
+    @Test fun routineDetailsShowItsName() {
         launch(HistoryHaircareRepository())
-        composeRule.onNodeWithText("Cabelo").performClick()
-        composeRule.onNodeWithText("Rotina personalizada de cuidados capilares.").assertIsDisplayed()
+        composeRule.onNodeWithText("Detalhes").performClick()
+        composeRule.onNodeWithText("Fechar").assertIsDisplayed()
+        composeRule.onNode(hasText("Cronograma de teste") and hasAnyAncestor(isDialog())).assertIsDisplayed()
     }
 }
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,8 @@ internal fun DailyProgressCard(
     remaining: Int,
     next: HomeSummary.ActiveRoutine?,
     onContinue: (ActivityType) -> Unit,
+    onCreateTask: () -> Unit,
+    onCreateHabit: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val total = done + remaining
@@ -38,10 +41,15 @@ internal fun DailyProgressCard(
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (total == 0 && next == null) {
+                Text("Nenhuma atividade para hoje.", style = MaterialTheme.typography.titleLarge)
+                Button(onClick = onCreateTask, modifier = Modifier.fillMaxWidth()) { Text("Adicionar tarefa") }
+                OutlinedButton(onClick = onCreateHabit, modifier = Modifier.fillMaxWidth()) { Text("Adicionar hábito") }
+            }
+            if (total > 0) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(96.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        progress = { if (total == 0) 0f else done.toFloat() / total },
+                        progress = { done.toFloat() / total },
                         modifier = Modifier.size(88.dp),
                         color = colors.primary,
                         trackColor = colors.surfaceVariant,
@@ -52,11 +60,11 @@ internal fun DailyProgressCard(
                 }
                 Column {
                     Text(
-                        if (total == 0) "Tudo em dia" else "$done de $total feitos hoje",
+                        "$done de $total feitos hoje",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     val message = when (remaining) {
-                        0 -> if (total == 0) "Nenhuma atividade para hoje." else "Tudo concluído por hoje."
+                        0 -> "Tudo concluído por hoje."
                         1 -> "Falta 1 atividade."
                         else -> "Faltam $remaining atividades."
                     }
@@ -64,7 +72,7 @@ internal fun DailyProgressCard(
                 }
             }
             if (next != null) {
-                HorizontalDivider(color = colors.outlineVariant)
+                if (total > 0) HorizontalDivider(color = colors.outlineVariant)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val haircare = next.type == ActivityType.HAIRCARE
                     Column(Modifier.weight(1f)) {
@@ -75,7 +83,7 @@ internal fun DailyProgressCard(
                         Text(next.displayTitle(), style = MaterialTheme.typography.titleMedium)
                     }
                     Button(onClick = { onContinue(next.type) }) {
-                        Text(if (haircare) "Registrar" else "Continuar treino")
+                        Text(if (haircare) "Ver etapa" else "Continuar treino")
                     }
                 }
             }

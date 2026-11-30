@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +20,7 @@ import com.ego.mobile.data.repository.HabitRepositoryImpl
 import com.ego.mobile.domain.model.Habit
 import com.ego.mobile.domain.model.HabitFrequency
 import com.ego.mobile.domain.model.HabitOccurrenceStatus
+import com.ego.mobile.domain.model.HabitStatus
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
@@ -59,7 +61,7 @@ class HabitStabilizationTest {
     fun invalidHabitFormShowsFeedbackAndKeepsTheFormOpen() {
         showHabits()
         composeRule.onNodeWithText("Adicionar hábito").performClick()
-        composeRule.onNodeWithText("Salvar").performClick()
+        composeRule.onNodeWithText("Salvar hábito").performScrollTo().performClick()
         composeRule.onNodeWithText("Informe um nome.").assertIsDisplayed()
         composeRule.onNodeWithText("Nome").assertIsDisplayed()
     }
@@ -78,24 +80,54 @@ class HabitStabilizationTest {
         }
         showHabits()
 
-        composeRule.onNodeWithText("Concluir").performClick()
+        composeRule.onNodeWithContentDescription("Concluir hábito: Leitura").performClick()
         composeRule.waitUntil(5_000) {
             runBlocking {
                 repository.getOccurrenceForDate(habitId, today.toString())?.status == HabitOccurrenceStatus.COMPLETED
             }
         }
-        awaitText("Desfazer")
-        composeRule.onNodeWithText("Desfazer").performClick()
-        awaitText("Concluir")
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasContentDescription("Desfazer conclusão: Leitura"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Desfazer conclusão: Leitura").performClick()
+        composeRule.waitUntil(5_000) {
+            runBlocking {
+                repository.getOccurrenceForDate(habitId, today.toString())?.status != HabitOccurrenceStatus.COMPLETED
+            }
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasContentDescription("Concluir hábito: Leitura"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Concluir hábito: Leitura").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Pausar").performClick()
-        awaitText("Retomar")
-        composeRule.onNodeWithText("Retomar").performClick()
-        awaitText("Concluir")
+        composeRule.onNodeWithText("Leitura").performClick()
+        composeRule.onNodeWithText("Pausar hábito").performClick()
+        composeRule.waitUntil(5_000) {
+            runBlocking { repository.getHabitById(habitId)?.status == HabitStatus.PAUSED }
+        }
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasText("Pausado", substring = true))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Leitura").performClick()
+        composeRule.onNodeWithText("Retomar hábito").assertIsDisplayed()
+        composeRule.onNodeWithText("Retomar hábito").performClick()
+        composeRule.waitUntil(5_000) {
+            runBlocking { repository.getHabitById(habitId)?.status == HabitStatus.ACTIVE }
+        }
+        awaitText("Leitura")
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasContentDescription("Concluir hábito: Leitura"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Concluir hábito: Leitura").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Editar").performScrollTo().performClick()
+        composeRule.onNodeWithText("Leitura").performClick()
+        composeRule.onNodeWithText("Editar hábito").performScrollTo().performClick()
         composeRule.onNodeWithText("Nome").performTextReplacement("Leitura diária")
-        composeRule.onNodeWithText("Salvar").performClick()
+        composeRule.onNodeWithText("Salvar hábito").performScrollTo().performClick()
         awaitText("Leitura diária")
     }
 
@@ -114,7 +146,7 @@ class HabitStabilizationTest {
         composeRule.onNodeWithContentDescription("quinta-feira, não selecionado").performScrollTo().performClick()
         composeRule.onNodeWithText("Alongamento").performScrollTo().assertIsDisplayed()
         androidx.test.espresso.Espresso.closeSoftKeyboard()
-        composeRule.onNodeWithText("Salvar").performClick()
+        composeRule.onNodeWithText("Salvar hábito").performScrollTo().performClick()
         composeRule.onNodeWithText("Informe um nome.").assertDoesNotExist()
         assertEquals(
             "Alongamento" to HabitFrequency.TimesPerWeek(3, setOf(java.time.DayOfWeek.TUESDAY, java.time.DayOfWeek.THURSDAY)),
@@ -130,13 +162,14 @@ class HabitStabilizationTest {
             id
         }
         showHabits()
-        composeRule.onNodeWithText("Frequência").performScrollTo().performClick()
-        composeRule.onNodeWithText("Vezes por semana").performClick()
+        composeRule.onNodeWithText("Leitura").performClick()
+        composeRule.onNodeWithText("Editar hábito").performClick()
+        composeRule.onNodeWithText("Vezes por semana").performScrollTo().performClick()
         composeRule.onNodeWithContentDescription("terça-feira, não selecionado").performScrollTo().performClick()
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
-        composeRule.onNodeWithText("Salvar").performClick()
-        composeRule.onNodeWithText("O novo plano vale a partir de hoje. O histórico e as ocorrências anteriores serão preservados.").assertIsDisplayed()
-        composeRule.onNodeWithText("Aplicar a partir de hoje").performClick()
+        composeRule.onNodeWithText("Salvar hábito").performScrollTo().performClick()
+        composeRule.onNodeWithText("A nova frequência vale a partir de hoje. O que você já registrou fica no histórico.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Alterar frequência").performClick()
 
         composeRule.waitUntil(5_000) {
             runBlocking { repository.getHabitById(habitId)?.frequency == HabitFrequency.TimesPerWeek(3, setOf(java.time.DayOfWeek.TUESDAY)) }

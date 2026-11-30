@@ -100,7 +100,7 @@ fun HaircareScreen(
                 if (selected.status != HaircareOccurrenceStatus.COMPLETED) TextButton(onClick = {
                     selectedId = null
                     viewModel.recordExecution(selected.id)
-                }) { Text("Registrar execução") }
+                }) { Text("Concluir etapa") }
             },
             dismissButton = {
                 Row {
@@ -219,24 +219,25 @@ private fun NoRoutineScreen(
             .verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RoutineHeading("Cabelo", "Cuidados capilares")
+        RoutineHeading("Cabelo")
         CommonEmptyState(
             title = "Crie seu cronograma",
-            message = "Monte uma rotina flexível e registre cada etapa quando realmente acontecer.",
+            icon = { Icon(painterResource(R.drawable.ic_haircare), contentDescription = null) },
+            isCard = true,
+            message = "O cronograma pronto inclui hidratação, nutrição e reconstrução.",
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("Comece com uma sugestão", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         Button(
             onClick = { onSelectPreset(HaircareRoutineSource.PRESET) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
-            Text("Cronograma básico equilibrado")
+            Text("Usar cronograma de 4 semanas")
         }
         OutlinedButton(
             onClick = onCreateCustom,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
-            Text("Criar rotina personalizada")
+            Text("Montar minha rotina")
         }
     }
 }
@@ -261,7 +262,7 @@ private fun ActiveRoutineScreen(
         detailsDate = date.toString()
     }
 
-    val upcoming = state.occurrences
+    val upcoming = state.upcomingSteps
         .filter { it.scheduledDate >= state.today.toString() }
         .groupBy { it.scheduledDate }
         .toList()
@@ -277,10 +278,17 @@ private fun ActiveRoutineScreen(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 RoutineHeading("Cabelo", state.routine.name, Modifier.weight(1f))
-                IconButton(onClick = { showRoutineDetails = true }) {
-                    Icon(painterResource(R.drawable.ic_edit), contentDescription = "Informações da rotina")
-                }
+                TextButton(onClick = { showRoutineDetails = true }) { Text("Detalhes") }
             }
+        }
+        item {
+            val current = state.currentStep
+            if (current != null) CurrentStepCard(
+                occurrence = current,
+                today = state.today,
+                onRecordExecution = { onRecordExecution(current.id) },
+                onDetails = { onShowDetails(current.id) },
+            ) else Text("Sem etapas pendentes.", Modifier.padding(horizontal = 8.dp))
         }
         item {
             TextButton(onClick = { showMonth = !showMonth }, modifier = Modifier.fillMaxWidth()) {
@@ -296,21 +304,23 @@ private fun ActiveRoutineScreen(
                     onSelectDate = openDay,
                 )
             } else {
+                val monday = state.selectedDate.with(DayOfWeek.MONDAY)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { onSelectDate(state.selectedDate.minusWeeks(1)) }) {
+                        Icon(painterResource(R.drawable.ic_chevron_left), "Semana anterior")
+                    }
+                    Text("Semana de ${monday.dayOfMonth}/${monday.monthValue}", Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = { onSelectDate(state.selectedDate.plusWeeks(1)) }) {
+                        Icon(painterResource(R.drawable.ic_chevron_right), "Próxima semana")
+                    }
+                }
                 HaircareWeek(
                     occurrences = state.occurrences,
                     selectedDate = state.selectedDate,
                     onSelectDate = openDay,
                 )
             }
-        }
-        item {
-            val current = state.currentStep
-            if (current != null) CurrentStepCard(
-                occurrence = current,
-                today = state.today,
-                onRecordExecution = { onRecordExecution(current.id) },
-                onDetails = { onShowDetails(current.id) },
-            ) else Text("Sem etapas pendentes.", Modifier.padding(horizontal = 8.dp))
         }
         if (upcoming.isNotEmpty()) {
             item { Text("Próximas etapas", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium) }
@@ -325,9 +335,12 @@ private fun ActiveRoutineScreen(
                             .heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("$weekday ${day.dayOfMonth}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text(if (steps.size == 1) "1 etapa" else "${steps.size} etapas",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            Text("$weekday ${day.dayOfMonth}/${day.monthValue}", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(steps.joinToString(" · ") { it.stepTitle }, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
                     }
                 }
             }
@@ -345,7 +358,13 @@ private fun ActiveRoutineScreen(
         AlertDialog(
             onDismissRequest = { showRoutineDetails = false },
             title = { Text(state.routine.name) },
-            text = { Text(state.routine.description ?: "Rotina personalizada de cuidados capilares.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.routine.description?.let { Text(it) }
+                    val completed = state.occurrences.count { it.status == HaircareOccurrenceStatus.COMPLETED }
+                    Text("$completed de ${state.occurrences.size} etapas concluídas")
+                }
+            },
             confirmButton = { TextButton(onClick = { showRoutineDetails = false }) { Text("Fechar") } },
         )
     }
@@ -363,7 +382,7 @@ private fun ActiveRoutineScreen(
                         Text("${step.stepType.displayName} · ${step.status.label}", style = MaterialTheme.typography.bodyMedium)
                         step.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                         if (step.status == HaircareOccurrenceStatus.PENDING || step.status == HaircareOccurrenceStatus.RESCHEDULED) {
-                            TextButton(onClick = { onRecordExecution(step.id); detailsDate = null }) { Text("Registrar execução") }
+                            TextButton(onClick = { onRecordExecution(step.id); detailsDate = null }) { Text("Concluir etapa") }
                             TextButton(onClick = { detailsDate = null; onReschedule(step) }) { Text("Reagendar") }
                         }
                     }
@@ -387,9 +406,9 @@ private fun CustomRoutineDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nova rotina personalizada") },
+        title = { Text("Nova rotina") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },

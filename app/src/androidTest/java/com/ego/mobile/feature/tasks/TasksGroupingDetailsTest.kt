@@ -4,13 +4,13 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -22,6 +22,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -58,11 +59,24 @@ class TasksGroupingDetailsTest {
         composeRule.setContent { MaterialTheme { TasksScreen(viewModel) } }
 
         composeRule.waitUntil(5_000) { !viewModel.tasksUiState.value.isLoading }
-        composeRule.onNodeWithText("Atrasadas").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Hoje").assertCountEquals(2)
-        composeRule.onNodeWithText("Próximas").assertIsDisplayed()
+        val populatedGroups = viewModel.tasksUiState.value.taskGroups.filter { it.tasks.isNotEmpty() }
+        assertEquals(listOf("Atrasadas", "Hoje", "Próximas", "Sem prazo"), populatedGroups.map { it.type.title })
+        assertEquals(listOf("Atrasada", "Hoje", "Próxima", "Sem prazo"), populatedGroups.flatMap { it.tasks }.map { it.title })
+        val list = composeRule.onNodeWithTag("tasks_list")
+        list.performScrollToNode(hasText("ATRASADAS"))
+        composeRule.onNodeWithText("ATRASADAS").assertIsDisplayed()
+        list.performScrollToNode(hasText("Atrasada"))
         composeRule.onNodeWithText("Atrasada").assertIsDisplayed()
+        list.performScrollToNode(hasText("HOJE"))
+        composeRule.onNodeWithText("HOJE").assertIsDisplayed()
+        composeRule.onNodeWithText("Hoje").assertIsDisplayed()
+        list.performScrollToNode(hasText("PRÓXIMAS"))
+        composeRule.onNodeWithText("PRÓXIMAS").assertIsDisplayed()
+        list.performScrollToNode(hasText("Próxima"))
         composeRule.onNodeWithText("Próxima").assertIsDisplayed()
+        list.performScrollToNode(hasText("SEM PRAZO"))
+        composeRule.onNodeWithText("SEM PRAZO").assertIsDisplayed()
+        list.performScrollToNode(hasText("Sem prazo"))
         composeRule.onNodeWithText("Sem prazo").assertIsDisplayed()
     }
 

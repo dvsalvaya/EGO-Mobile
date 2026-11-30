@@ -69,7 +69,7 @@ internal fun CurrentStepCard(
                 Text(occurrence.stepTitle, style = MaterialTheme.typography.titleLarge)
             }
             Button(onClick = onRecordExecution, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text("Registrar execução")
+                Text("Concluir etapa")
             }
         }
     }

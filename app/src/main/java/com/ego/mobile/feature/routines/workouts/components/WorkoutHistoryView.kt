@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ego.mobile.R
@@ -30,6 +31,7 @@ import java.util.Locale
 @Composable
 fun WorkoutHistoryView(
     completedSessions: List<WorkoutSession>,
+    hasActiveSession: Boolean,
     onStartWorkout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -41,15 +43,18 @@ fun WorkoutHistoryView(
         Spacer(modifier = Modifier.height(12.dp))
 
         if (completedSessions.isEmpty()) {
+            val actionLabel = if (hasActiveSession) "Voltar ao treino em andamento" else "Começar um treino"
             RoutineCard {
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir treino", onClick = onStartWorkout).padding(16.dp),
+                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onStartWorkout).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(painterResource(R.drawable.ic_workouts), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Seus treinos aparecerão aqui.", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Nenhum treino concluído", style = MaterialTheme.typography.bodyMedium)
+                        Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         } else {

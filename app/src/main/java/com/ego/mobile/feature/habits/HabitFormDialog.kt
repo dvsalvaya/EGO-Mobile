@@ -54,7 +54,7 @@ fun HabitFormDialog(
                 singleLine = true, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
             Text("Frequência", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Todos os dias", "Dias da semana", "X por semana").forEachIndexed { index, label ->
+                listOf("Todos os dias", "Dias da semana", "Vezes por semana").forEachIndexed { index, label ->
                     HabitChoice(label, mode == index, onClick = { mode = index; dayError = false })
                 }
             }

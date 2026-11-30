@@ -20,7 +20,9 @@ class GetConsolidatedHistoryUseCase(
     private val haircareRepository: HaircareRepository,
     private val dates: Flow<LocalDate> = habitDates(),
 ) {
-    operator fun invoke(): Flow<List<HistoryItem>> = combine(
+    operator fun invoke(): Flow<List<HistoryItem>> = invoke(dates)
+
+    fun invoke(dates: Flow<LocalDate>): Flow<List<HistoryItem>> = combine(
         habitRepository.observeHabitCalendars(),
         dates,
         taskRepository.getCompletedTasks(),

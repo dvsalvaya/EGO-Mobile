@@ -1,6 +1,7 @@
 package com.ego.mobile.data.repository
 
 import com.ego.mobile.data.local.dao.HaircareDao
+import com.ego.mobile.data.local.dao.HaircareHistoryOccurrenceEntity
 import com.ego.mobile.data.local.entity.HaircareOccurrenceEntity
 import com.ego.mobile.data.local.entity.HaircareRoutineEntity
 import com.ego.mobile.data.local.mapper.toDomain
@@ -15,6 +16,7 @@ import com.ego.mobile.domain.usecase.RescheduleHaircareStepUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -113,6 +115,18 @@ class HaircareRepositoryTest {
         assertTrue(repository.recordExecution(Long.MAX_VALUE, timestamp = 1_000L).isFailure)
     }
 
+    @Test
+    fun `replacement exposes its instant for old occurrences and keeps their execution`() = runTest {
+        val first = repository.createRoutine(HaircareRoutine(name = "First", createdAt = 1_000, updatedAt = 1_000),
+            listOf(occurrence("2026-11-12", status = HaircareOccurrenceStatus.COMPLETED, executedAt = 1_500), occurrence("2026-11-20"))).getOrThrow()
+        repository.createRoutine(HaircareRoutine(name = "Second", createdAt = 2_000, updatedAt = 2_000),
+            listOf(occurrence("2026-11-21"))).getOrThrow()
+        val rows = repository.observeAllOccurrences().first()
+        assertEquals(listOf(2_000L, 2_000L), rows.filter { it.routineId == first }.map { it.supersededAt })
+        assertEquals(1_500L, rows.first { it.routineId == first }.executedAt)
+        assertEquals(null, rows.last().supersededAt)
+    }
+
     private suspend fun addOccurrence(occurrence: HaircareOccurrence): Long {
         val routineId = dao.insertRoutine(
             HaircareRoutineEntity(
@@ -205,6 +219,12 @@ private class FakeHaircareDao : HaircareDao {
         observeOccurrencesForRoutine(routineId).map { list ->
             list.filter { it.status == "PENDING" || it.status == "RESCHEDULED" }
                 .minWithOrNull(compareBy<HaircareOccurrenceEntity> { it.scheduledDate }.thenBy { it.orderIndex })
+        }
+
+    override fun observeAllOccurrences(): Flow<List<HaircareHistoryOccurrenceEntity>> =
+        combine(occurrenceFlow, routineFlow) { occurrences, routines ->
+            occurrences.map { occurrence -> HaircareHistoryOccurrenceEntity(occurrence,
+                routines.filter { it.id > occurrence.routineId }.minByOrNull { it.id }?.createdAt) }
         }
 
     override fun observeCompletedOccurrences(): Flow<List<HaircareOccurrenceEntity>> =

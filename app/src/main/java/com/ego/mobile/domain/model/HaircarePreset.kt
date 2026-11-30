@@ -9,8 +9,8 @@ data class HaircarePresetStep(
 )
 
 object HaircarePreset {
-    const val STANDARD_NAME = "Cronograma Básico Equilibrado"
-    const val STANDARD_DESCRIPTION = "Ciclo equilibrado de 4 semanas com foco em hidratação, nutrição e reconstrução."
+    const val STANDARD_NAME = "Cronograma capilar de 4 semanas"
+    const val STANDARD_DESCRIPTION = "Quatro semanas de hidratação, nutrição e reconstrução."
 
     fun standardSteps(): List<HaircarePresetStep> = listOf(
         // Semana 1

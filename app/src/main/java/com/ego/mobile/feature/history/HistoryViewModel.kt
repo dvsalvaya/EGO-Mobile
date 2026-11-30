@@ -7,6 +7,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ego.mobile.data.local.EgoDatabaseProvider
+import com.ego.mobile.data.local.preferences.DataStoreHistoryGoalPreferences
+import com.ego.mobile.data.local.preferences.HistoryGoalPreferences
 import com.ego.mobile.data.repository.HabitRepositoryImpl
 import com.ego.mobile.data.repository.HaircareRepositoryImpl
 import com.ego.mobile.data.repository.TaskRepositoryImpl
@@ -14,6 +16,12 @@ import com.ego.mobile.data.repository.WorkoutRepositoryImpl
 import com.ego.mobile.domain.model.ActivityType
 import com.ego.mobile.domain.repository.HabitRepository
 import com.ego.mobile.domain.usecase.GetConsolidatedHistoryUseCase
+import com.ego.mobile.domain.usecase.GetHistoryIndicatorsUseCase
+import com.ego.mobile.domain.usecase.HistoryIndicators
+import com.ego.mobile.domain.usecase.HistoryLocalContext
+import com.ego.mobile.domain.usecase.HistoryPeriod
+import com.ego.mobile.domain.usecase.historyLocalContexts
+import java.time.ZoneId
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
@@ -34,16 +42,38 @@ class HistoryViewModel(
     getConsolidatedHistoryUseCase: GetConsolidatedHistoryUseCase,
     private val habitRepository: HabitRepository,
     workoutMinutesByEnd: Flow<Map<Long, Long>> = flowOf(emptyMap()),
+    indicatorsUseCase: GetHistoryIndicatorsUseCase? = null,
+    private val goalPreferences: HistoryGoalPreferences? = null,
+    localContexts: Flow<HistoryLocalContext> = historyLocalContexts(),
+    private val currentLocalContext: () -> HistoryLocalContext = {
+        val zone = ZoneId.systemDefault()
+        HistoryLocalContext(LocalDate.now(zone), zone)
+    },
 ) : ViewModel() {
+    private val selectedPeriod = MutableStateFlow(HistoryPeriod.WEEK)
+    private val localContext = MutableStateFlow(currentLocalContext())
     private val selectedFilter = MutableStateFlow<ActivityType?>(null)
     private val _uiState = MutableStateFlow(HistoryUiState())
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
 
     init {
-        combine(getConsolidatedHistoryUseCase(), selectedFilter, workoutMinutesByEnd) { items, filter, durations ->
+        if (indicatorsUseCase != null) localContexts.onEach { localContext.value = it }.launchIn(viewModelScope)
+        val goals = goalPreferences?.goalPercentage ?: flowOf(80)
+        val indicators: Flow<HistoryIndicators?> = indicatorsUseCase?.invoke(selectedPeriod, goals, localContext)
+            ?: flowOf(null)
+        val items = if (indicatorsUseCase == null) getConsolidatedHistoryUseCase()
+            else getConsolidatedHistoryUseCase.invoke(localContext.map { it.today })
+        val selection = combine(selectedFilter, selectedPeriod, goals, localContext) { filter, period, goal, local ->
+            Selection(filter, period, goal, local)
+        }
+        combine(items, selection, workoutMinutesByEnd, indicators) { history, selected, durations, result ->
             HistoryUiState(
-                items = items.sortedByDescending { it.occurredAt },
-                selectedFilter = filter,
+                items = history.sortedByDescending { it.occurredAt },
+                selectedFilter = selected.filter,
+                selectedPeriod = selected.period,
+                goalPercent = selected.goal,
+                localZone = selected.local.zone,
+                indicators = result,
                 workoutMinutesByEnd = durations,
                 isLoading = false,
             )
@@ -58,6 +88,23 @@ class HistoryViewModel(
             .onEach { _uiState.value = it }
             .launchIn(viewModelScope)
     }
+
+    private data class Selection(val filter: ActivityType?, val period: HistoryPeriod, val goal: Int, val local: HistoryLocalContext)
+
+    fun setPeriod(period: HistoryPeriod) { selectedPeriod.value = period }
+
+    fun setGoal(goal: Int) {
+        require(goal in 0..100)
+        viewModelScope.launch {
+            try { goalPreferences?.setGoalPercentage(goal) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                _uiState.value = _uiState.value.copy(errorMessage = error.message ?: "Não foi possível salvar a meta.")
+            }
+        }
+    }
+
+    fun refreshLocalDate() { localContext.value = currentLocalContext() }
 
     fun correctOccurrence(habitId: Long, date: LocalDate, completed: Boolean) {
         viewModelScope.launch {
@@ -94,6 +141,8 @@ fun rememberHistoryViewModel(): HistoryViewModel {
         val haircareRepository = HaircareRepositoryImpl(database.haircareDao())
         HistoryViewModel(
             habitRepository = habitRepository,
+            indicatorsUseCase = GetHistoryIndicatorsUseCase(habitRepository, taskRepository, workoutRepository, haircareRepository),
+            goalPreferences = DataStoreHistoryGoalPreferences.create(context),
             workoutMinutesByEnd = workoutRepository.getCompletedSessions().map { sessions ->
                 // HistoryItem carries the end time but no session ID. Only match unambiguous records.
                 sessions.groupBy { it.endedAt }.mapNotNull { (end, matches) ->

@@ -71,26 +71,17 @@ fun ActiveWorkoutView(
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (isPaused) "Pausado" else "Em andamento", style = MaterialTheme.typography.labelLarge)
+                        Text("${if (isPaused) "Pausado" else "Em andamento"} · $duration", style = MaterialTheme.typography.labelLarge)
                         Text(session.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     }
+                    OutlinedButton(onClick = if (isPaused) onResume else onPause) {
+                        Text(if (isPaused) "Retomar" else "Pausar")
+                    }
                     Box {
-                        Surface(
-                            onClick = { menuExpanded = true },
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.semantics { contentDescription = "Tempo decorrido $duration. Abrir opções do treino" },
-                        ) {
-                            Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("●", color = Mint, style = MaterialTheme.typography.labelLarge)
-                                Text("  $duration", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
-                            }
+                        IconButton(onClick = { menuExpanded = true }, modifier = Modifier.semantics { contentDescription = "Opções do treino" }) {
+                            Text("⋮", style = MaterialTheme.typography.titleLarge)
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            DropdownMenuItem(text = { Text(if (isPaused) "Retomar" else "Pausar") }, onClick = {
-                                menuExpanded = false
-                                if (isPaused) onResume() else onPause()
-                            })
                             DropdownMenuItem(text = { Text("Visão geral") }, onClick = { menuExpanded = false; onOverview() })
                             DropdownMenuItem(text = { Text("Descartar treino") }, onClick = { menuExpanded = false; showDiscardConfirm = true })
                         }
@@ -99,7 +90,7 @@ fun ActiveWorkoutView(
             }
             if (session.exercises.isEmpty()) {
                 item {
-                    EmptyState(title = "Nenhum exercício registrado", message = "Adicione um exercício para registrar suas séries e cargas.", modifier = Modifier.fillMaxWidth(), actionLabel = "Adicionar exercício", onActionClick = onAddExerciseClick, isCard = true)
+                    EmptyState(title = "Nenhum exercício ainda", modifier = Modifier.fillMaxWidth(), actionLabel = "Adicionar exercício", onActionClick = onAddExerciseClick, isCard = true)
                 }
             } else {
                 itemsIndexed(session.exercises, key = { _, exercise -> exercise.id }) { index, exercise ->
@@ -122,14 +113,14 @@ fun ActiveWorkoutView(
         })
     }
     if (showCompleteConfirm) {
-        AlertDialog(onDismissRequest = { showCompleteConfirm = false }, title = { Text("Finalizar Treino?") },
+        AlertDialog(onDismissRequest = { showCompleteConfirm = false }, title = { Text("Finalizar treino?") },
             text = { Text("$done de ${rows.size} séries concluídas." + if (done == 0) " Conclua pelo menos uma série para finalizar." else "") },
             confirmButton = { Button(onClick = { showCompleteConfirm = false; if (done > 0) onComplete() else showDiscardConfirm = true }) { Text(if (done > 0) "Sim, Finalizar" else "Descartar treino") } },
             dismissButton = { TextButton(onClick = { showCompleteConfirm = false }) { Text(if (done > 0) "Cancelar" else "Continuar") } })
     }
     if (showDiscardConfirm) {
-        AlertDialog(onDismissRequest = { showDiscardConfirm = false }, title = { Text("Descartar Treino?") },
-            text = { Text("Tem certeza de que deseja descartar este treino? Os registros não serão salvos no histórico.") },
+        AlertDialog(onDismissRequest = { showDiscardConfirm = false }, title = { Text("Descartar treino?") },
+            text = { Text("Você vai perder as séries registradas neste treino.") },
             confirmButton = { Button(onClick = { showDiscardConfirm = false; onDiscard() }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Descartar") } },
             dismissButton = { TextButton(onClick = { showDiscardConfirm = false }) { Text("Voltar") } })
     }

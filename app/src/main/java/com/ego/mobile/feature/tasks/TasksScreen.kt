@@ -2,6 +2,7 @@ package com.ego.mobile.feature.tasks
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.ego.mobile.R
 import com.ego.mobile.domain.model.Task
@@ -145,8 +147,9 @@ fun TasksScreen(
 
                 showOpenTasksEmptyState -> EmptyState(
                     title = "Nenhuma tarefa aberta",
-                    message = "Crie uma tarefa para organizar o seu dia.",
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    message = "O prazo é opcional.",
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                    isCard = true,
                     icon = { Icon(painterResource(R.drawable.ic_tasks), contentDescription = null) },
                     actionLabel = "Adicionar tarefa",
                     onActionClick = { editingTask = null; showForm = true },
@@ -154,8 +157,8 @@ fun TasksScreen(
 
                 uiState.showCompletedTasks && uiState.completedTasks.isEmpty() -> EmptyState(
                     title = "Nenhuma tarefa concluída",
-                    message = "Conclua tarefas para vê-las aqui.",
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                    isCard = true,
                     icon = { Icon(painterResource(R.drawable.ic_tasks), contentDescription = null) },
                     actionLabel = "Ver tarefas abertas",
                     onActionClick = { viewModel.setShowCompletedTasks(false) },
@@ -163,8 +166,8 @@ fun TasksScreen(
 
                 uiState.visibleTasks.isEmpty() -> EmptyState(
                     title = "Nenhuma tarefa",
-                    message = "Organize suas pendências com tarefas simples e prazos claros.",
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                    isCard = true,
                     icon = { Icon(painterResource(R.drawable.ic_tasks), contentDescription = null) },
                     actionLabel = if (uiState.showCompletedTasks) "Ver tarefas abertas" else "Adicionar tarefa",
                     onActionClick = if (uiState.showCompletedTasks) {
@@ -175,7 +178,7 @@ fun TasksScreen(
                 )
 
                 else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().testTag("tasks_list"),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,

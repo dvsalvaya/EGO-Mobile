@@ -24,7 +24,8 @@ class RoutinesScreenTest {
 
         composeRule.onNodeWithText("Cuidados capilares").assertIsDisplayed()
         composeRule.onNodeWithTag("haircare_tab").performClick()
-        composeRule.onNodeWithText("Começar com Cronograma Capilar Básico").assertIsDisplayed()
-        composeRule.onNodeWithText("Criar rotina personalizada").assertIsDisplayed()
+        composeRule.onNodeWithText("Crie seu cronograma").assertIsDisplayed()
+        composeRule.onNodeWithText("Usar cronograma de 4 semanas").assertIsDisplayed()
+        composeRule.onNodeWithText("Montar minha rotina").assertIsDisplayed()
     }
 }

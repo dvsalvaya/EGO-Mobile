@@ -1,5 +1,6 @@
 package com.ego.mobile.data.local.dao
 
+import androidx.room.Embedded
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -9,6 +10,11 @@ import androidx.room.Update
 import com.ego.mobile.data.local.entity.HaircareOccurrenceEntity
 import com.ego.mobile.data.local.entity.HaircareRoutineEntity
 import kotlinx.coroutines.flow.Flow
+
+data class HaircareHistoryOccurrenceEntity(
+    @Embedded val occurrence: HaircareOccurrenceEntity,
+    val supersededAt: Long?,
+)
 
 @Dao
 interface HaircareDao {
@@ -52,6 +58,11 @@ interface HaircareDao {
 
     @Query("SELECT * FROM haircare_occurrences WHERE routineId = :routineId AND (status = 'PENDING' OR status = 'RESCHEDULED') ORDER BY scheduledDate ASC, orderIndex ASC LIMIT 1")
     fun observeNextPendingOccurrence(routineId: Long): Flow<HaircareOccurrenceEntity?>
+
+    @Query("""SELECT o.*, (SELECT r.createdAt FROM haircare_routines r
+        WHERE r.id > o.routineId ORDER BY r.id LIMIT 1) AS supersededAt
+        FROM haircare_occurrences o ORDER BY o.id""")
+    fun observeAllOccurrences(): Flow<List<HaircareHistoryOccurrenceEntity>>
 
     @Query("SELECT * FROM haircare_occurrences WHERE status = 'COMPLETED' ORDER BY executedAt DESC")
     fun observeCompletedOccurrences(): Flow<List<HaircareOccurrenceEntity>>

@@ -114,7 +114,12 @@ class HomeScreenTest {
             }
         }
         composeRule.waitUntil(5_000) { viewModel.uiState.value is HomeUiState.Content }
-        composeRule.onNodeWithText("Tudo em dia").assertIsDisplayed()
+        composeRule.onNodeWithText("Adicionar tarefa").performClick()
+        composeRule.onNodeWithText("Título").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancelar").performClick()
+        composeRule.onNodeWithText("Adicionar hábito").performClick()
+        composeRule.onNodeWithText("Nome").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancelar").performClick()
         composeRule.onNodeWithText("Nenhuma atividade para hoje.").assertIsDisplayed()
         composeRule.onNodeWithTag("home_list").performScrollToNode(hasText("Ver hábitos"))
         composeRule.onNodeWithText("Ver hábitos").performClick()
@@ -192,7 +197,7 @@ class HomeScreenTest {
 
         openCreate("Novo hábito")
         composeRule.onNodeWithText("Nome").performTextInput("Meditar")
-        composeRule.onNodeWithText("Salvar").performScrollTo().performClick()
+        composeRule.onNodeWithText("Salvar hábito").performScrollTo().performClick()
         composeRule.waitUntil(5_000) {
             runBlocking { habitRepository.observeAllHabits().first().any { it.name == "Meditar" } }
         }
@@ -220,7 +225,7 @@ class HomeScreenTest {
 
         openCreate("Nova tarefa")
         composeRule.onNodeWithText("Título").performTextInput("Revisar proposta")
-        composeRule.onNodeWithText("Salvar").performScrollTo().performClick()
+        composeRule.onNodeWithText("Salvar tarefa").performScrollTo().performClick()
         composeRule.waitUntil(5_000) {
             runBlocking { taskRepository.getOpenTasks().first().any { it.title == "Revisar proposta" } }
         }
@@ -233,12 +238,12 @@ class HomeScreenTest {
         }
         composeRule.waitUntil(5_000) { viewModel.uiState.value is HomeUiState.Content }
         openCreate("Novo hábito")
-        composeRule.onNodeWithText("Salvar").performScrollTo().performClick()
+        composeRule.onNodeWithText("Salvar hábito").performScrollTo().performClick()
         composeRule.onNodeWithText("Informe um nome.").assertIsDisplayed()
         composeRule.onNodeWithText("Frequência").assertIsDisplayed()
 
         composeRule.onNodeWithText("Nome").performTextInput("M".repeat(81))
-        composeRule.onNodeWithText("Salvar").performScrollTo().performClick()
+        composeRule.onNodeWithText("Salvar hábito").performScrollTo().performClick()
         composeRule.onNodeWithText("Use no máximo 80 caracteres.").performScrollTo()
         composeRule.onNodeWithText("Use no máximo 80 caracteres.").assertIsDisplayed()
         composeRule.onNodeWithText("Frequência").assertIsDisplayed()

@@ -40,8 +40,10 @@ import com.ego.mobile.feature.routines.workouts.WorkoutViewModel
 import com.ego.mobile.feature.tasks.TasksScreen
 import com.ego.mobile.feature.tasks.TasksViewModel
 import com.ego.mobile.domain.usecase.GetConsolidatedHistoryUseCase
+import com.ego.mobile.domain.usecase.GetHistoryIndicatorsUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -85,8 +87,7 @@ class EmptyStateScreensTest {
         }
 
         composeRule.waitUntil(5_000) { !viewModel.uiState.value.isLoading }
-        composeRule.onNodeWithText("Nenhum hábito cadastrado").assertIsDisplayed()
-        composeRule.onNodeWithText("Crie um hábito para começar a acompanhar sua rotina.").assertIsDisplayed()
+        composeRule.onNodeWithText("Nenhum hábito ainda").assertIsDisplayed()
         composeRule.onNodeWithText("Adicionar hábito").performClick()
         composeRule.onNodeWithText("Novo hábito").assertIsDisplayed()
     }
@@ -97,9 +98,11 @@ class EmptyStateScreensTest {
             habitDao = database.habitDao(),
             habitOccurrenceDao = database.habitOccurrenceDao(),
         )
+        var shouldFail = true
         val failingRepository = object : HabitRepository by repository {
-            override fun observeAllHabits(): Flow<List<Habit>> = flow {
-                throw IllegalStateException("Falha ao carregar hábitos")
+            override fun observeHabitCalendars(): Flow<List<com.ego.mobile.domain.model.HabitCalendar>> = flow {
+                if (shouldFail) throw IllegalStateException("Falha ao carregar hábitos")
+                emitAll(repository.observeHabitCalendars())
             }
         }
         val viewModel = HabitsViewModel(failingRepository)
@@ -112,7 +115,12 @@ class EmptyStateScreensTest {
 
         composeRule.waitUntil(5_000) { viewModel.uiState.value.errorMessage != null }
         composeRule.onNodeWithText("Falha ao carregar hábitos").assertIsDisplayed()
-        composeRule.onNodeWithText("Nenhum hábito cadastrado").assertDoesNotExist()
+        composeRule.onNodeWithText("Nenhum hábito ainda").assertDoesNotExist()
+
+        shouldFail = false
+        composeRule.onNodeWithText("Tentar novamente").performClick()
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.errorMessage == null && !viewModel.uiState.value.isLoading }
+        composeRule.onNodeWithText("Nenhum hábito ainda").assertIsDisplayed()
     }
 
     @Test
@@ -127,7 +135,7 @@ class EmptyStateScreensTest {
 
         composeRule.waitUntil(5_000) { !viewModel.tasksUiState.value.isLoading }
         composeRule.onNodeWithText("Nenhuma tarefa aberta").assertIsDisplayed()
-        composeRule.onNodeWithText("Crie uma tarefa para organizar seu dia. O prazo é opcional.").assertIsDisplayed()
+        composeRule.onNodeWithText("O prazo é opcional.").assertIsDisplayed()
         composeRule.onNodeWithText("Adicionar tarefa").performClick()
         composeRule.onNodeWithText("Título").assertIsDisplayed()
     }
@@ -187,11 +195,10 @@ class EmptyStateScreensTest {
 
         composeRule.waitUntil(5_000) { !viewModel.uiState.value.isLoading }
         composeRule.onNodeWithTag("workout_overview")
-            .performScrollToNode(hasText("Seus treinos aparecerão aqui."))
-        composeRule.onNodeWithText("Seus treinos aparecerão aqui.", substring = false)
-            .assertIsDisplayed()
-        composeRule.onNodeWithText("Seus treinos aparecerão aqui.").performClick()
-        composeRule.onNodeWithText("Novo Treino").assertIsDisplayed()
+            .performScrollToNode(hasText("Nenhum treino concluído"))
+        composeRule.onNodeWithText("Nenhum treino concluído").assertIsDisplayed()
+        composeRule.onNodeWithText("Começar um treino").performClick()
+        composeRule.onNodeWithText("Novo treino").assertIsDisplayed()
     }
 
     @Test
@@ -207,11 +214,11 @@ class EmptyStateScreensTest {
         composeRule.waitUntil(5_000) {
             viewModel.uiState.value is HaircareUiState.NoRoutineConfigured
         }
-        composeRule.onNodeWithText("Monte uma rotina flexível e registre cada etapa quando realmente acontecer.")
+        composeRule.onNodeWithText("O cronograma pronto inclui hidratação, nutrição e reconstrução.")
             .assertIsDisplayed()
-        composeRule.onNodeWithText("Começar com Cronograma Capilar Básico").assertIsDisplayed()
-        composeRule.onNodeWithText("Criar rotina personalizada").performClick()
-        composeRule.onNodeWithText("Nova rotina personalizada").assertIsDisplayed()
+        composeRule.onNodeWithText("Usar cronograma de 4 semanas").assertIsDisplayed()
+        composeRule.onNodeWithText("Montar minha rotina").performClick()
+        composeRule.onNodeWithText("Nova rotina").assertIsDisplayed()
     }
 
     @Test
@@ -252,14 +259,17 @@ class EmptyStateScreensTest {
             habitOccurrenceDao = database.habitOccurrenceDao(),
         )
         val taskRepository = TaskRepositoryImpl(database.taskDao())
+        val workoutRepository = WorkoutRepositoryImpl(database.workoutDao())
+        val haircareRepository = HaircareRepositoryImpl(database.haircareDao())
         val viewModel = HistoryViewModel(
             GetConsolidatedHistoryUseCase(
                 habitRepository,
                 taskRepository,
-                WorkoutRepositoryImpl(database.workoutDao()),
-                HaircareRepositoryImpl(database.haircareDao()),
+                workoutRepository,
+                haircareRepository,
             ),
             habitRepository,
+            indicatorsUseCase = GetHistoryIndicatorsUseCase(habitRepository, taskRepository, workoutRepository, haircareRepository),
         )
         viewModelStore.put("history-empty", viewModel)
         composeRule.setContent {
@@ -269,7 +279,8 @@ class EmptyStateScreensTest {
         }
 
         composeRule.waitUntil(5_000) { !viewModel.uiState.value.isLoading }
-        composeRule.onNodeWithText("Nenhuma atividade registrada.").assertIsDisplayed()
+        composeRule.onNodeWithTag("history-list").performScrollToNode(hasText("Sua sequência começa com a primeira atividade"))
+        composeRule.onNodeWithText("Sua sequência começa com a primeira atividade").assertIsDisplayed()
     }
 
     @Test
@@ -320,7 +331,7 @@ class EmptyStateScreensTest {
 
         composeRule.onNodeWithText("Nenhum item encontrado").assertIsDisplayed()
         composeRule.onNodeWithText("Cadastre um novo item para começar.").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Ícone de estado vazio").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Ícone de estado vazio").assertDoesNotExist()
 
         val actionNode = composeRule.onNodeWithText("Criar item")
         actionNode.assertIsDisplayed()
@@ -362,30 +373,36 @@ class EmptyStateScreensTest {
     }
 
     @Test
-    fun historyScreenEmptyStateHasNoDirectCreationAction() {
+    fun historyScreenEmptyStateNavigatesToHabits() {
         val habitRepository = HabitRepositoryImpl(
             habitDao = database.habitDao(),
             habitOccurrenceDao = database.habitOccurrenceDao(),
         )
         val taskRepository = TaskRepositoryImpl(database.taskDao())
+        val workoutRepository = WorkoutRepositoryImpl(database.workoutDao())
+        val haircareRepository = HaircareRepositoryImpl(database.haircareDao())
         val viewModel = HistoryViewModel(
             GetConsolidatedHistoryUseCase(
                 habitRepository,
                 taskRepository,
-                WorkoutRepositoryImpl(database.workoutDao()),
-                HaircareRepositoryImpl(database.haircareDao()),
+                workoutRepository,
+                haircareRepository,
             ),
             habitRepository,
+            indicatorsUseCase = GetHistoryIndicatorsUseCase(habitRepository, taskRepository, workoutRepository, haircareRepository),
         )
         viewModelStore.put("history-empty-action-check", viewModel)
+        var openedHabits = false
         composeRule.setContent {
             MaterialTheme {
-                HistoryScreen(viewModel)
+                HistoryScreen(viewModel, onOpenHabits = { openedHabits = true })
             }
         }
 
         composeRule.waitUntil(5_000) { !viewModel.uiState.value.isLoading }
-        composeRule.onNodeWithText("Nenhuma atividade registrada.").assertIsDisplayed()
+        composeRule.onNodeWithTag("history-list").performScrollToNode(hasText("Ir para hábitos"))
+        composeRule.onNodeWithText("Ir para hábitos").performClick()
+        composeRule.runOnIdle { assertTrue(openedHabits) }
         composeRule.onAllNodesWithText("Adicionar").assertCountEquals(0)
         composeRule.onAllNodesWithText("Criar").assertCountEquals(0)
         composeRule.onAllNodesWithText("Novo").assertCountEquals(0)

@@ -17,6 +17,8 @@ data class HaircareOccurrence(
     val status: HaircareOccurrenceStatus = HaircareOccurrenceStatus.PENDING,
     val notes: String? = null,
     val orderIndex: Int = 0,
+    /** Instant at which a later routine replaced this occurrence's routine, if any. */
+    val supersededAt: Long? = null,
 ) {
     init {
         require(stepTitle.isNotBlank()) { "Step title must not be blank" }

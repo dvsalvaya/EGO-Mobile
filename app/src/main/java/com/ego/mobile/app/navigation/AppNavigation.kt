@@ -69,7 +69,10 @@ fun AppNavigation(
     val screenContent: @Composable () -> Unit = when {
         isHistoryOpen -> {
             {
-                HistoryScreen(onBack = navigationState::closeHistory)
+                HistoryScreen(
+                    onBack = navigationState::closeHistory,
+                    onOpenHabits = { navigationState.navigateTo(AppDestination.HABITS) },
+                )
             }
         }
         else -> when (destination) {

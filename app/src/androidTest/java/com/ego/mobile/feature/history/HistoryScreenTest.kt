@@ -10,6 +10,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.ego.mobile.data.local.EgoDatabase
@@ -21,6 +26,7 @@ import com.ego.mobile.domain.model.Habit
 import com.ego.mobile.domain.model.HabitFrequency
 import com.ego.mobile.domain.model.Task
 import com.ego.mobile.domain.usecase.GetConsolidatedHistoryUseCase
+import com.ego.mobile.domain.usecase.GetHistoryIndicatorsUseCase
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
@@ -48,14 +54,17 @@ class HistoryScreenTest {
             habitOccurrenceDao = database.habitOccurrenceDao(),
         )
         val taskRepository = TaskRepositoryImpl(database.taskDao())
+        val workoutRepository = WorkoutRepositoryImpl(database.workoutDao())
+        val haircareRepository = HaircareRepositoryImpl(database.haircareDao())
         viewModel = HistoryViewModel(
             GetConsolidatedHistoryUseCase(
                 habitRepository,
                 taskRepository,
-                WorkoutRepositoryImpl(database.workoutDao()),
-                HaircareRepositoryImpl(database.haircareDao()),
+                workoutRepository,
+                haircareRepository,
             ),
             habitRepository,
+            indicatorsUseCase = GetHistoryIndicatorsUseCase(habitRepository, taskRepository, workoutRepository, haircareRepository),
         )
         runBlocking {
             val now = System.currentTimeMillis()
@@ -92,7 +101,9 @@ class HistoryScreenTest {
     fun correctsTheDisplayedDayInBothDirections() {
         composeRule.setContent { MaterialTheme { HistoryScreen(viewModel) } }
         composeRule.waitUntil(5_000) { viewModel.uiState.value.items.any { it.title == "Meditar" } }
-        composeRule.onNodeWithText("Hábitos").performClick()
+        scrollTo("04 · REGISTRO")
+        filter("Hábitos")
+        scrollTo("Meditar")
         composeRule.onNodeWithText("Meditar").performClick()
         composeRule.onNodeWithText("Não fiz").performClick()
         composeRule.waitUntil(5_000) { viewModel.uiState.value.visibleItems.singleOrNull()?.status == "Não fiz" }
@@ -115,22 +126,39 @@ class HistoryScreenTest {
         }
 
         composeRule.onNodeWithText("Histórico").assertIsDisplayed()
-        composeRule.onNodeWithText("HOJE,", substring = true).assertIsDisplayed()
+        scrollTo("Revisar proposta")
+        composeRule.onNodeWithText("HOJE,", substring = true).assertExists()
         composeRule.onNodeWithText("Revisar proposta").assertIsDisplayed()
         composeRule.onNodeWithText("Meditar").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Hábitos").performClick()
+        scrollTo("04 · REGISTRO")
+        filter("Hábitos")
+        scrollTo("Meditar")
         composeRule.onNodeWithText("Meditar").assertIsDisplayed()
         composeRule.onAllNodesWithText("Revisar proposta").assertCountEquals(0)
 
-        composeRule.onNodeWithText("Tarefas").performClick()
+        scrollTo("04 · REGISTRO")
+        filter("Tarefas")
+        scrollTo("Revisar proposta")
         composeRule.onNodeWithText("Revisar proposta").assertIsDisplayed()
         composeRule.onAllNodesWithText("Meditar").assertCountEquals(0)
 
-        composeRule.onNodeWithText("Tudo").performClick()
+        scrollTo("04 · REGISTRO")
+        filter("Treinos")
+        scrollTo("Limpar filtro")
+        composeRule.onNodeWithText("Limpar filtro").performClick()
         composeRule.onNodeWithText("Meditar").assertIsDisplayed()
         composeRule.onNodeWithText("Revisar proposta").assertIsDisplayed()
+        scrollTo("Histórico")
         composeRule.onNodeWithContentDescription("Voltar").performClick()
         composeRule.runOnIdle { assertTrue(navigatedBack) }
+    }
+
+    private fun scrollTo(text: String) {
+        composeRule.onNodeWithTag("history-list").performScrollToNode(hasText(text))
+    }
+
+    private fun filter(text: String) {
+        composeRule.onNode(hasText(text) and hasAnyAncestor(hasTestTag("history-filters"))).performClick()
     }
 }

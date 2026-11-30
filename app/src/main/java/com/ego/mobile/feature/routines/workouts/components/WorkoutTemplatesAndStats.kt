@@ -58,7 +58,7 @@ fun WorkoutTemplatesSection(
         })
         if (templates.isEmpty()) {
             RoutineCard {
-                Text("Nenhum modelo salvo. Crie um para começar mais rápido.", Modifier.padding(16.dp),
+                Text("Salve exercícios e séries para usar em outros treinos.", Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else templates.forEach { template ->
@@ -130,7 +130,9 @@ private fun TemplateEditorDialog(template: WorkoutTemplate, onDismiss: () -> Uni
                 Spacer(Modifier.height(8.dp))
                 Text("Exercícios", style = MaterialTheme.typography.titleSmall)
                 exercises.forEachIndexed { index, exercise ->
-                    TextButton(onClick = { exercises.removeAt(index) }) { Text("${exercise.name} · ${exercise.setsCount} séries — remover") }
+                    val setsCount = exercise.setsCount
+                    val setsLabel = if (setsCount == 1) "1 série" else "$setsCount séries"
+                    TextButton(onClick = { exercises.removeAt(index) }) { Text("Remover ${exercise.name} ($setsLabel)") }
                 }
                 OutlinedTextField(exerciseName, { exerciseName = it }, label = { Text("Nome do exercício") }, singleLine = true)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -180,10 +182,12 @@ fun WorkoutStatisticsSection(stats: GetWorkoutStatisticsUseCase.Statistics) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                     Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
                     if (exercise.points.isEmpty()) {
-                        Text("Sem cargas comparáveis · ${exercise.sessionCount} sessões no histórico",
+                        val count = exercise.sessionCount
+                        val workoutCount = if (count == 1) "1 treino" else "$count treinos"
+                        Text("Nenhuma carga acima de 0 kg nas séries concluídas · $workoutCount",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        Text("Evolução de carga", style = MaterialTheme.typography.bodySmall)
+                        Text("Maior carga por treino", style = MaterialTheme.typography.bodySmall)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(exercise.points) { point ->
                                 Column {

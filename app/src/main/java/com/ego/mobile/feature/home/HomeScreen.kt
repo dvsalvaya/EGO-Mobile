@@ -160,6 +160,8 @@ fun HomeScreen(
                         remaining = state.remaining,
                         next = nextRoutine,
                         onContinue = onContinueRoutine,
+                        onCreateTask = { showTaskForm = true },
+                        onCreateHabit = { showHabitForm = true },
                     )
                 }
                 item { HabitWeekGrid(state.dayGrid, onOpenHistory) }
