@@ -12,8 +12,8 @@
 | [08 · Qualidade e acabamento do MVP](specs/fase-8-qualidade-e-acabamento/spec.md)           | Sim        | 01–07                          | 28/10/2026   | até 13/11/2026 |
 | [09 · UI/UX e identidade visual](specs/fase-9-ui-ux-identidade-visual/spec.md)              | Sim        | 01–08, regra de prazo da 10    | 16/11/2026   | 19/11/2026     |
 | [10 · Estabilização e integridade funcional](specs/fase-10-estabilizacao/spec.md)           | Não        | 01–08                          | 16/11/2026   | —              |
-| [11 · Widgets da tela inicial](specs/fase-11-widgets/spec.md)                               | Não        | 09, regras de calendário da 10 | 20/11/2026   | —              |
-| [12 · Exercícios no treino em andamento](specs/fase-12-exercicios/spec.md)                  | Não        | 05, 09                         | 21/11/2026   | —              |
+| [11 · Widgets da tela inicial](specs/fase-11-widgets/spec.md)                               | Não        | 09, regras de calendário da 10 | 20/11/2026   | 23/11/2026     |
+| [12 · Exercícios no treino em andamento](specs/fase-12-exercicios/spec.md)                  | Não        | 05, 09                         | 21/11/2026   | 23/11/2026     |
 | [13 · Evolução do Histórico](specs/fase-13-evolucao-do-historico/spec.md)                   | Sim        | 07, 09                         | 29/11/2026   | 30/11/2026     |
 | [14 · Autenticação e gestão de conta](specs/fase-14-autenticacao-e-gestao-de-conta/spec.md) | Não        | 02, 09, 11, 12, 13             | 30/11/2026   | —              |
 
